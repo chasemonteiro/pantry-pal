@@ -179,6 +179,9 @@ nav .home[aria-current=page] .disc{animation:hop .35s cubic-bezier(.3,1.6,.5,1)}
 .cnt{font-size:13px;color:var(--mute);margin:0 2px 8px}
 .back{background:none;border:0;color:var(--t-acc,var(--acc));font-weight:600;font-size:16px;padding:0 2px;min-height:44px;margin-bottom:2px}
 .favb[aria-pressed=true]{color:#B4532A}
+.banner{position:relative}.banner.has{height:220px}img.ph{display:block;width:100%;height:100%;object-fit:cover}
+.phb{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+.phbtn{display:inline-flex;align-items:center;min-height:44px;margin:0;box-sizing:border-box;padding:0 14px;border-radius:99px;background:rgba(28,22,17,.72);color:#fff;border:0;font-size:14px;font-weight:600;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
 </style>
 </head>
 <body>
@@ -208,7 +211,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='12 (Dec 6)';
+const APP_VERSION='13 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -360,7 +363,7 @@ function vHome(){
   const tag=g?(g.hi.length?`<p class="tag warn">${g.hi.length} HIGH FODMAP · TAP FOR SWAPS</p>`:g.miss.length?`<p class="tag">LOW FODMAP · MISSING ${g.miss.length}</p>`:`<p class="tag">FROM WHAT YOU HAVE · LOW FODMAP</p>`):'';
   const sub=g?(g.used.length?`Uses ${g.used.map(v=>esc(v.name.toLowerCase())).join(' and ')} before ${g.used.length>1?'they expire':'it expires'}`:g.miss.length?`Need ${g.miss.map(x=>esc(x.name)).slice(0,3).join(', ')}`:'You have everything'):'';
   $('#view').innerHTML=`
-  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${cover(g.r.name,true)}</div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
+  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}</div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
    :`<div class="dinner"><div class="in">${emptyState('book','No recipes yet','Add a few favorites and this spot will suggest one each night.')}<div class="btns"><button class="pri" id="newR">Add a recipe</button></div></div></div>`}
   <div class="sec"><h3>Use soon</h3><button data-go="kitchen">Kitchen</button></div>
   ${soon.length?`<div class="soon">${soon.map(i=>{const n=daysTo(i.exp);return`<button data-inv="${i.id}"><b>${esc(i.name)}</b><span class="exp ${n<=0?'bad':'soon'}">${when(n)}</span></button>`}).join('')}</div>`:'<p class="note">Nothing is close to its use-by date.</p>'}
@@ -443,6 +446,20 @@ function editInv(it){
   });
 }
 
+
+// ---------- recipe photos (v13) ----------
+// Kept in IndexedDB on this phone (localStorage is too small for pictures), keyed by recipe id.
+const PH={};// recipe id -> object URL
+const phDB=()=>new Promise((ok,no)=>{if(!window.indexedDB)return no('no idb');const q=indexedDB.open('pantrypal-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+async function phTx(mode,fn){const db=await phDB();return new Promise((ok,no)=>{const t=db.transaction('photos',mode);const st=t.objectStore('photos');const r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})}
+async function phLoad(){try{const db=await phDB();const ids=new Set(S.recipes.map(r=>r.id));await new Promise(ok=>{const t=db.transaction('photos','readwrite');const st=t.objectStore('photos');
+  st.openCursor().onsuccess=e=>{const c=e.target.result;if(!c)return;if(ids.has(c.key))PH[c.key]=URL.createObjectURL(c.value);else c.delete();c.continue()};t.oncomplete=ok;t.onerror=ok});
+  if(Object.keys(PH).length)render()}catch(e){}}
+function shrink(file,max=1000){return new Promise((ok,no)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no('blob'),'image/jpeg',.8)};im.onerror=()=>{URL.revokeObjectURL(u);no('img')};im.src=u})}
+async function setPhoto(r,file){const b=await shrink(file);await phTx('readwrite',st=>st.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b)}
+async function delPhoto(r){await phTx('readwrite',st=>st.delete(r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);delete PH[r.id]}
+const pic=(r,steam)=>PH[r.id]?`<img class="ph" src="${PH[r.id]}" alt="">`:cover(r.name,steam);
+
 // ---------- RECIPES ----------
 let rq='';
 // browse state: null = shelves; otherwise a grid {meal, have, fav, copy}
@@ -452,7 +469,7 @@ const mealLabel=m=>m==='Snack'?'Snacks':m==='Dessert'?'Desserts':m;
 const isCopy=r=>/\bdupe\b|copycat/i.test(r.name);
 const shortName=n=>n.replace(/\s*\([^)]*\bdupe\)\s*$/i,'');
 function recInfo(r){const ing=r.ingredients.map(parseIng);const miss=ing.filter(x=>!haveIt(x.name)).length;const hi=ing.filter(x=>recipeFod(x,r.serves).l==='high').length;return{r,miss,hi,n:ing.length}}
-function rCard(x){const r=x.r;return`<button class="rcard" data-r="${r.id}" aria-label="${esc(r.name)}"><span class="cv">${cover(r.name,false)}</span>${r.fav?'<span class="heart" aria-hidden="true">♥</span>':''}<span class="t"><b>${esc(shortName(r.name))}</b><span class="m${x.miss?'':' have'}">${x.miss?`Need ${x.miss} more`:'✓ You have it all'}</span>${x.hi?`<span class="m hi">${x.hi} high FODMAP</span>`:''}</span></button>`}
+function rCard(x){const r=x.r;return`<button class="rcard" data-r="${r.id}" aria-label="${esc(r.name)}"><span class="cv">${pic(r,false)}</span>${r.fav?'<span class="heart" aria-hidden="true">♥</span>':''}<span class="t"><b>${esc(shortName(r.name))}</b><span class="m${x.miss?'':' have'}">${x.miss?`Need ${x.miss} more`:'✓ You have it all'}</span>${x.hi?`<span class="m hi">${x.hi} high FODMAP</span>`:''}</span></button>`}
 const byReady=(a,b)=>a.miss-b.miss||a.r.name.localeCompare(b.r.name);
 function mealTiles(sel){return`<div class="meals" role="group" aria-label="Meals">${MEALS.map(m=>`<button data-meal="${m}" aria-pressed="${m===sel}"><span class="ic" aria-hidden="true">${MEAL_IC[m]}</span>${mealLabel(m)}</button>`).join('')}</div>`}
 function vRecipes(){
@@ -490,7 +507,7 @@ function recBody(){
 function showRecipe(r){
   const ing=r.ingredients.map(l=>({line:l,...parseIng(l)}));
   const miss=ing.filter(x=>!haveIt(x.name));ing.forEach(x=>x.f=recipeFod(x,r.serves));const hi=ing.filter(x=>x.f.l==='high'),md=ing.filter(x=>x.f.l==='mod');
-  sheet(r.name,`<div class="banner">${cover(r.name,true)}</div>${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
+  sheet(r.name,`<div class="banner${PH[r.id]?' has':''}">${pic(r,true)}<div class="phb"><label class="phbtn">${PH[r.id]?'Change photo':'\u{1F4F7} Add photo'}<input type="file" accept="image/*" id="phIn" hidden></label>${PH[r.id]?'<button class="phbtn" id="phDel">Remove</button>':''}</div></div>${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
   ${hi.length?`<div class="warn"><b>High FODMAP</b>${hi.map(x=>`<div class="sw"><b>${esc(x.name)}</b>${x.f.sw?`<span>Swap: ${esc(x.f.sw)}</span>`:''}<span class="note">${esc(x.f.n||'')}</span></div>`).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide. Check anything marked Unknown.</div>`}
   ${md.length?`<div class="watch"><b>Watch portion</b>${md.map(x=>`<div class="sw"><b>${esc(x.name)}</b><span>${esc(x.f.sw||x.f.n||'')}</span></div>`).join('')}</div>`:''}
   <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
@@ -499,6 +516,8 @@ function showRecipe(r){
   <div class="bar"><button id="favR" class="favb" aria-pressed="${!!r.fav}">${r.fav?'\u2665 Favorite':'\u2661 Favorite'}</button><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
     const am=s.querySelector('#addMiss');if(am)am.onclick=()=>{let n=0;miss.forEach(x=>{if(addToList(x.line))n++});save();closeSheet();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
     s.querySelector('#favR').onclick=e=>{r.fav=!r.fav;save();const b=e.currentTarget;b.setAttribute('aria-pressed',r.fav);b.textContent=(r.fav?'\u2665':'\u2661')+' Favorite';render();toast(r.fav?'Saved to favorites':'Removed from favorites')};
+    s.querySelector('#phIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('Adding photo\u2026');try{await setPhoto(r,f);render();showRecipe(r);toast('Photo saved')}catch(err){toast('Couldn\u2019t use that photo')}};
+    const pd=s.querySelector('#phDel');if(pd)pd.onclick=async()=>{try{await delPhoto(r)}catch(err){}render();showRecipe(r);toast('Photo removed')};
     s.querySelector('#edR').onclick=()=>editRecipe(r);
     s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
     bindDots(s);
@@ -544,7 +563,7 @@ new MutationObserver(()=>bindDots($('#view'))).observe($('#view'),{childList:tru
 
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
-  sheet('Settings',`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div><p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there.</p>
+  sheet('Settings',`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div><p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there. Recipe photos stay on this phone and aren\u2019t part of the backup.</p>
   <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
   <p class="note">Separate items with commas.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
@@ -566,7 +585,7 @@ $('#gear').onclick=()=>{
 
 function fitHeight(){const sa=window.navigator.standalone===true;const h=Math.max(window.innerHeight,document.documentElement.clientHeight,sa&&window.matchMedia('(orientation: portrait)').matches?screen.height:0);document.documentElement.style.setProperty('--app-h',h+'px')}
 fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
-render();animIn=false;
+render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
