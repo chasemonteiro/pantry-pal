@@ -74,6 +74,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .card h2{font-family:var(--serif);font-size:18px;color:var(--ink);margin:0;padding:12px 14px 4px;font-weight:700}
 .row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);min-height:56px}
 .card h2+.row,.card>.row:first-child{border-top:0}
+.lhd{display:flex;align-items:center;gap:4px;margin:2px 0 6px;font-size:13px;color:var(--mute)}.lhd span{flex:1}.lhd button{color:var(--brown);font-weight:600}
+.card.ais{margin-bottom:10px}.card.ais h2{font-family:inherit;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:10px 14px 2px;display:flex;gap:8px}.card.ais h2 span{font-weight:500;opacity:.8}
 .row .main{flex:1}
 .row .nm{font-size:17px;overflow-wrap:anywhere}
 .row .sub{font-size:13px;color:var(--mute)}
@@ -233,7 +235,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='25 (Dec 6)';
+const APP_VERSION='26 (Dec 7)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -459,13 +461,48 @@ function planFromRecipe(r){const days=planDays();
     s.querySelectorAll('.pday').forEach(b=>b.onclick=()=>{planAdd(b.dataset.day,r);closeSheet();render();toast(`Added to ${dayName(b.dataset.day)}`)})})}
 
 // ---------- LIST ----------
+// ---------- AISLES (v26) ----------
+// The open list is grouped into store sections. S.aisles = this household's section order,
+// S.aisleOf = {item name: section} for items someone moved ('' = back to automatic). Both sync as cfg records.
+const AISLES=['Produce','Bakery','Meat & seafood','Dairy & eggs','Frozen','Pasta, rice & grains','Canned & jarred','Sauces & oils','Baking & spices','Cereal & spreads','Snacks & sweets','Drinks','Household','Other'];
+const AISLE_KW={
+ 'Produce':'apple,banana,orange,lemon,lime,lemon juice,lime juice,strawberry,strawberries,blueberry,blueberries,raspberry,raspberries,berries,grape,kiwi,pineapple,melon,watermelon,cantaloupe,mango,papaya,pear,peach,plum,nectarine,cherries,rhubarb,avocado,tomato,tomatoes,cherry tomatoes,potato,potatoes,sweet potato,baby potatoes,carrot,parsnip,celery,cucumber,zucchini,eggplant,squash,pumpkin,bell pepper,green bell pepper,red bell pepper,pepper,jalapeño,jalapeno,chili,chilli,spinach,baby spinach,kale,lettuce,butter lettuce,romaine,arugula,rocket,cabbage,red cabbage,bok choy,broccoli,cauliflower,green beans,bean sprouts,mushroom,onion,garlic,ginger,leek,leek greens,scallion,scallion greens,green onion,shallot,basil,cilantro,parsley,mint,dill,chives,thyme,rosemary,sage,lemongrass,herb,radish,beet,beetroot,turnip,fennel,asparagus,salad,salad mix,fruit,vegetable,veg,tofu,corn,corn on the cob',
+ 'Bakery':'bread,gluten-free bread,sourdough,bun,gluten-free buns,roll,bagel,baguette,tortilla,corn tortillas,flour tortillas,wrap,pita,english muffin,muffin,croissant,pizza crust,gluten-free pizza crust,cake',
+ 'Meat & seafood':'chicken,chicken breast,chicken breasts,chicken thighs,ground chicken,beef,ground beef,steak,mince,pork,pork chop,pork chops,bacon,ham,sausage,turkey,ground turkey,lamb,ribs,meatballs,hot dog,salami,pepperoni,prosciutto,deli meat,salmon,salmon fillets,fish,white fish,cod,tilapia,shrimp,prawn,scallops',
+ 'Dairy & eggs':'milk,lactose-free milk,almond milk,oat milk,soy milk,rice milk,buttermilk,cream,sour cream,heavy cream,whipping cream,half and half,cream cheese,cheese,cheddar,mozzarella,parmesan,feta,brie,swiss,cottage cheese,ricotta,halloumi,yogurt,yoghurt,lactose-free yogurt,butter,egg,margarine,kefir',
+ 'Frozen':'frozen,ice cream,ice,popsicle,frozen peas,frozen berries',
+ 'Pasta, rice & grains':'pasta,gluten-free pasta,spaghetti,penne,fusilli,macaroni,lasagna,noodle,rice noodles,rice,quinoa,couscous,polenta,grits,ramen,rice paper,rice paper sheets',
+ 'Canned & jarred':'canned,can,tinned,jar,beans,black beans,kidney beans,chickpeas,lentils,tomato paste,tomato sauce,passata,crushed tomatoes,diced tomatoes,canned tomatoes,coconut milk,canned coconut milk,broth,low fodmap broth,stock,chicken stock,beef stock,vegetable stock,chicken broth,beef broth,vegetable broth,bouillon,soup,water chestnuts,olive,pickle,dill pickles,artichoke,tuna,sardines,salsa,pasta sauce,marinara',
+ 'Sauces & oils':'oil,olive oil,garlic-infused oil,vegetable oil,sesame oil,coconut oil,canola oil,vinegar,balsamic vinegar,red wine vinegar,rice vinegar,white vinegar,apple cider vinegar,soy sauce,tamari,fish sauce,worcestershire sauce,hot sauce,sriracha,ketchup,mustard,dijon,mayonnaise,mayo,bbq sauce,dressing,sauce,oyster sauce,teriyaki',
+ 'Baking & spices':'flour,gluten-free flour,rice flour,sugar,brown sugar,icing sugar,powdered sugar,baking powder,baking soda,yeast,cornstarch,cocoa,chocolate chips,dark chocolate chips,vanilla,vanilla extract,black pepper,cinnamon,cumin,paprika,smoked paprika,oregano,turmeric,garam masala,curry powder,chili powder,chili flakes,cayenne,cayenne pepper,nutmeg,ground ginger,coriander,ground coriander,bay leaf,asafoetida,spice,seasoning,sprinkles,breadcrumbs,gluten-free breadcrumbs,chia seeds,sesame seeds,seeds,pumpkin seeds,salt,sea salt,dried',
+ 'Cereal & spreads':'oats,rolled oats,oatmeal,cereal,granola,peanut butter,almond butter,jam,jelly,honey,maple syrup,syrup,nutella,pancake mix',
+ 'Snacks & sweets':'chips,tortilla chips,crackers,rice crackers,rice cakes,popcorn,popcorn kernels,pretzels,nuts,peanuts,walnuts,pecans,macadamias,almonds,cookies,chocolate,dark chocolate,candy,granola bar,snack',
+ 'Drinks':'juice,orange juice,coffee,tea,soda,sparkling water,wine,red wine,white wine,beer,kombucha,lemonade',
+ 'Household':'paper towel,toilet paper,tissues,dish soap,soap,detergent,laundry,trash bags,bin bags,foil,aluminum foil,plastic wrap,cling wrap,parchment,baking paper,sponge,shampoo,conditioner,toothpaste,deodorant,napkins,zip bags,ziploc,batteries,cleaner,bleach,diapers,wipes,dishwasher tablets'};
+const AISLE_RE=Object.entries(AISLE_KW).flatMap(([sec,ws])=>ws.split(',').map(w=>({w,sec,re:new RegExp('(^|[^a-zñ])'+w.replace(/[-]/g,'[- ]?')+'(?:e?s)?(?=[^a-zñ]|$)')})));
+// automatic section: longest keyword wins; "frozen" and "canned" beat what the food is
+function autoAisle(name){const n=norm(cleanName(name));if(!n)return'Other';
+  if(/(^|[^a-z])frozen([^a-z]|$)/.test(n))return'Frozen';if(/(^|[^a-z])(canned|tinned|can of)([^a-z]|$)/.test(n))return'Canned & jarred';
+  let best=null;for(const k of AISLE_RE)if(k.w!=='frozen'&&k.w!=='canned'&&k.re.test(n)&&(!best||k.w.length>best.w.length))best=k;
+  if(!best)return'Other';
+  if(best.sec==='Produce'&&/(^|[^a-z])(dried|ground)([^a-z]|$)/.test(n))return'Baking & spices';
+  return best.sec}
+const aisleKey=name=>norm(cleanName(name)).slice(0,150);
+function aisleOf(name){const m=S.aisleOf&&S.aisleOf[aisleKey(name)];return m&&AISLES.includes(m)?m:autoAisle(name)}
+function aisleOrder(){const mine=(S.aisles||[]).filter(a=>AISLES.includes(a));return[...new Set([...mine,...AISLES])]}
+function setAisle(name,sec){const k=aisleKey(name);if(!k)return;S.aisleOf=S.aisleOf||{};if(sec===autoAisle(name)){if(S.aisleOf[k])S.aisleOf[k]=''}else S.aisleOf[k]=sec}
+function storeOrderSheet(){
+  const draw=s=>{const o=aisleOrder();s.querySelector('#aoL').innerHTML=o.map((a,i)=>`<div class="row" data-a="${esc(a)}"><div class="main"><div class="nm">${esc(a)}</div></div><button class="ed" data-mv="-1" ${i?'':'disabled'} aria-label="Move ${esc(a)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="ed" data-mv="1" ${i<o.length-1?'':'disabled'} aria-label="Move ${esc(a)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>`).join('');
+    s.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const o=aisleOrder(),a=b.closest('[data-a]').dataset.a,i=o.indexOf(a),j=i+ +b.dataset.mv;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.aisles=o;save();draw(s);if(tab==='list')render();const nb=s.querySelector(`[data-a="${CSS.escape(a)}"] [data-mv="${b.dataset.mv}"]`);(nb&&!nb.disabled?nb:s.querySelector(`[data-a="${CSS.escape(a)}"] .ed:not([disabled])`))?.focus()})};
+  sheet('Store order',`<p class="note">Put the sections in the order you walk through your store. Your list follows this order on every phone in the household.</p><div class="card" id="aoL"></div><div class="bar"><button class="pri" data-close>Done</button><button id="aoR">Reset order</button></div>`,s=>{draw(s);
+    s.querySelector('#aoR').onclick=()=>{S.aisles=AISLES.slice();save();draw(s);if(tab==='list')render()}});}
 function vList(){
   const open=S.list.filter(i=>!i.done),done=S.list.filter(i=>i.done);
   const row=i=>`<div class="row tap ${i.done?'done':''} ${i.id===justDone?'pop':''}" data-id="${i.id}"><button class="chk" data-act="tog" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.name)}"></button><div class="main"><div class="nm">${esc(i.name)}</div>${(()=>{const w=i.done?(i.doneBy&&i.doneBy!==meName()?'Got by '+i.doneBy:''):(i.by&&i.by!==meName()?'From '+i.by:'');const t=[i.qty,w].filter(Boolean).join(' \u00b7 ');return t?`<div class="sub">${esc(t)}</div>`:''})()}</div>${dot(i.name)}<button class="ed" data-act="edit" aria-label="Edit ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`;
   $('#view').innerHTML=`
   <form class="add" id="addF"><input id="addI" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done" aria-label="New list item"><button class="pri" aria-label="Add">Add</button></form>
   ${S.sample?`<p class="note">Sample items are loaded so you can try things out. Clear them in Settings (gear, top right).</p>`:''}
-  ${open.length?`<div class="card">${open.map(row).join('')}</div>`:(S.list.length?`<div class="cheer">${ART.cheer}<div><b>All checked off</b><span class="note" style="margin:0">Tap Put away when you're home.</span></div></div>`:emptyState('basket','Nothing on the list','Add items above, or add a recipe\u2019s missing ingredients.'))}
+  ${open.length?(S.noAisles?`<div class="lhd"><span>In the order you added them</span><button class="ghost sm" id="aisOn">Sort by aisle</button></div><div class="card">${open.map(row).join('')}</div>`:`<div class="lhd"><span>Sorted by aisle</span><button class="ghost sm" id="aisOrd">Store order</button><button class="ghost sm" id="aisOff">As added</button></div>`+(()=>{const g={};open.forEach(i=>(g[aisleOf(i.name)]=g[aisleOf(i.name)]||[]).push(i));return aisleOrder().filter(a=>g[a]).map(a=>`<div class="card ais"><h2>${esc(a)}<span>${g[a].length}</span></h2>${g[a].map(row).join('')}</div>`).join('')})()):(S.list.length?`<div class="cheer">${ART.cheer}<div><b>All checked off</b><span class="note" style="margin:0">Tap Put away when you're home.</span></div></div>`:emptyState('basket','Nothing on the list','Add items above, or add a recipe\u2019s missing ingredients.'))}
   ${done.length?`<div class="bar"><button class="pri" id="putAway">Put away ${done.length}</button><button id="clrDone">Clear checked</button></div><div class="card"><h2>In the cart</h2>${done.map(row).join('')}</div>`:''}`;
   $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;addToList(v);save();render();$('#addI').focus()};
   const tog=i=>{i.done=!i.done;if(i.done&&meName())i.doneBy=meName();else delete i.doneBy;justDone=i.done?i.id:null;save();render();justDone=null;if(i.done&&!S.list.some(x=>!x.done))toast('List complete. Nice work!')};
@@ -474,14 +511,16 @@ function vList(){
     r.onclick=e=>{if(held){held=false;return}if(e.target.closest('button'))return;tog(it)};
     r.onpointerdown=e=>{if(e.target.closest('button'))return;held=false;t=setTimeout(()=>{held=true;navigator.vibrate&&navigator.vibrate(10);editListItem(it)},550)};
     r.onpointerup=r.onpointerleave=r.onpointercancel=()=>clearTimeout(t);r.oncontextmenu=e=>e.preventDefault()});
+  [['aisOn',()=>{S.noAisles=false}],['aisOff',()=>{S.noAisles=true}]].forEach(([id,f])=>{const b=document.getElementById(id);if(b)b.onclick=()=>{f();save();render()}});
+  const ao=document.getElementById('aisOrd');if(ao)ao.onclick=storeOrderSheet;
   if(done.length){$('#putAway').onclick=putAway;$('#clrDone').onclick=()=>{snap();S.list=S.list.filter(i=>!i.done);save();render();toast('Checked items cleared',true)}}
 }
 function addToList(line,qtyOverride){const p=parseIng(line);const name=p.name?p.name.charAt(0).toUpperCase()+p.name.slice(1):line;
   const ex=S.list.find(i=>!i.done&&norm(i.name)===norm(name));if(ex)return false;S.list.push({id:uid(),name,qty:qtyOverride??p.qty,done:false,...(meName()?{by:meName()}:{})});return true}
 function bindRows(arr,acts){$('#view').querySelectorAll('[data-act]').forEach(el=>el.onclick=e=>{const id=el.closest('[data-id]').dataset.id;const it=arr.find(x=>x.id===id);it&&acts[el.dataset.act]&&acts[el.dataset.act](it,e)})}
 function editListItem(it){
-  sheet('Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}"><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}" placeholder="e.g. 2, 1 bag, 500 g"><div class="bar"><button class="pri">Save</button><button type="button" class="acc" id="del">Delete</button></div></form>`,s=>{
-    s.querySelector('#ef').onsubmit=e=>{e.preventDefault();it.name=s.querySelector('#en').value.trim()||it.name;it.qty=s.querySelector('#eq').value.trim();save();closeSheet();render()};
+  sheet('Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}"><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}" placeholder="e.g. 2, 1 bag, 500 g"><label for="ea">Aisle</label><select id="ea">${aisleOrder().map(a=>`<option ${a===aisleOf(it.name)?'selected':''}>${esc(a)}</option>`).join('')}</select><div class="bar"><button class="pri">Save</button><button type="button" class="acc" id="del">Delete</button></div></form>`,s=>{
+    s.querySelector('#ef').onsubmit=e=>{e.preventDefault();const was=aisleOf(it.name);it.name=s.querySelector('#en').value.trim()||it.name;it.qty=s.querySelector('#eq').value.trim();const sec=s.querySelector('#ea').value;const moved=sec!==was||sec!==aisleOf(it.name);if(moved)setAisle(it.name,sec);save();closeSheet();render();if(moved&&sec!==was)toast(`${it.name} will go in ${sec} from now on`)};
     s.querySelector('#del').onclick=()=>{snap();S.list=S.list.filter(x=>x!==it);save();closeSheet();render();toast('Item deleted',true)};
   });
 }
@@ -742,6 +781,8 @@ function syDocs(){const m={};
   Object.keys(S.plan||{}).forEach(d=>{const v=S.plan[d];if(Array.isArray(v)&&v.length)m['plan/'+d]={coll:'plan',id:d,data:{r:v.slice()}}});
   m['cfg/staples']={coll:'cfg',id:'staples',data:{v:S.staples??DEFAULT_STAPLES}};
   Object.entries(S.members||{}).forEach(([d,n])=>m['cfg/m:'+d]={coll:'cfg',id:'m:'+d,data:{v:n}});
+  if(Array.isArray(S.aisles)&&S.aisles.length)m['cfg/aisles']={coll:'cfg',id:'aisles',data:{v:aisleOrder()}};
+  Object.entries(S.aisleOf||{}).forEach(([k,v])=>m['cfg/a:'+k]={coll:'cfg',id:'a:'+k,data:{v}});
   m['cfg/starterSeen']={coll:'cfg',id:'starterSeen',data:{v:[...new Set(S.starterSeen||[])].sort()}};
   return m}
 const splitKey=k=>{const i=k.indexOf('/');return[k.slice(0,i),k.slice(i+1)]};
@@ -783,12 +824,16 @@ async function syApply(rows,fromPush){let ch=false;const pics=[],added=[];SY.ph=
     const k=r.coll+'/'+r.id,o=SY.out[k];if(o&&o.t>r.t)continue;if(o)delete SY.out[k];
     if(r.coll==='photo'){if(r.del){if(PH[r.id]){try{await delPhoto({id:r.id},true)}catch(e){}ch=true}delete SY.ph[r.id]}else if(SY.ph[r.id]!==r.t)pics.push(r);continue}
     const j=r.del?null:cj(r.data);if(SY.sh[k]===j||(r.del&&!(k in SY.sh)&&!syHas(r.coll,r.id)))continue;
+    // aisle settings are never deleted on purpose; a phone still on v25 drops them, so ignore that and let this phone send them again
+    if(r.del&&r.coll==='cfg'&&(r.id==='aisles'||r.id.startsWith('a:'))){delete SY.sh[k];if(S.aisles||S.aisleOf){syDiff()}continue}
     if(r.del)delete SY.sh[k];else SY.sh[k]=j;ch=true;
     if(r.coll==='list'||r.coll==='inv'||r.coll==='recipe'){const a=r.coll==='list'?S.list:r.coll==='inv'?S.inv:S.recipes;const i=a.findIndex(x=>x.id===r.id);
       if(r.del){if(i>=0)a.splice(i,1)}else if(i>=0){const x=a[i];Object.keys(x).forEach(y=>delete x[y]);Object.assign(x,r.data)}else{a.push(r.data);if(r.coll==='list'&&r.data.by&&r.data.by!==meName()&&!r.data.done)added.push(r.data)}}
     else if(r.coll==='fod'){S.fod=S.fod||{};if(r.del)delete S.fod[r.id];else S.fod[r.id]=r.data.l}
     else if(r.coll==='plan'){S.plan=S.plan||{};if(r.del||!r.data||!Array.isArray(r.data.r)||!r.data.r.length)delete S.plan[r.id];else S.plan[r.id]=r.data.r.slice()}
     else if(r.id.startsWith('m:')){S.members=S.members||{};if(r.del)delete S.members[r.id.slice(2)];else S.members[r.id.slice(2)]=r.data.v}
+    else if(r.id==='aisles'&&!r.del)S.aisles=Array.isArray(r.data.v)?r.data.v.slice():S.aisles;
+    else if(r.id.startsWith('a:')&&!r.del){S.aisleOf=S.aisleOf||{};S.aisleOf[r.id.slice(2)]=String(r.data.v||'')}
     else if(r.id==='staples'&&!r.del)S.staples=r.data.v;
     else if(r.id==='starterSeen'&&!r.del)S.starterSeen=[...new Set([...(S.starterSeen||[]),...(r.data.v||[])])]}
   if(syDedupe())ch=true;
@@ -822,9 +867,9 @@ async function joinHousehold(raw){const code=fmtCode(raw);if(code.replace(/-/g,'
   try{localStorage.setItem(KEY+'.beforeSharing',JSON.stringify(S))}catch(e){}
   // read everything the household already has
   const rows=[];let cur=0;for(let g=0;g<40;g++){const r=await rpc('pp_pull',{p_code:code,p_since:cur,p_limit:300});rows.push(...r);if(r.length)cur=r[r.length-1].rev;if(r.length<300)break}
-  const R={list:[],inv:[],recipe:[],fod:{},plan:{},staples:null,seen:[],members:{}},sh={},rph={};
+  const R={list:[],inv:[],recipe:[],fod:{},plan:{},staples:null,seen:[],members:{},aisles:null,aisleOf:{}},sh={},rph={};
   for(const r of rows){if(r.del)continue;const k=r.coll+'/'+r.id;if(r.coll==='photo'){rph[r.id]=1;continue}sh[k]=cj(r.data);
-    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.coll==='plan'){if(r.data&&Array.isArray(r.data.r))R.plan[r.id]=r.data.r}else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[];else if(r.id.startsWith('m:'))R.members[r.id.slice(2)]=r.data.v}
+    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.coll==='plan'){if(r.data&&Array.isArray(r.data.r))R.plan[r.id]=r.data.r}else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[];else if(r.id.startsWith('m:'))R.members[r.id.slice(2)]=r.data.v;else if(r.id==='aisles')R.aisles=r.data.v;else if(r.id.startsWith('a:'))R.aisleOf[r.id.slice(2)]=r.data.v}
   // merge this phone's things in, skipping duplicates and untouched sample data
   const sm=!!S.sample,isS=(arr,n)=>sm&&arr.includes(n);
   const rl=new Set(R.list.map(x=>norm(x.name))),ri=new Set(R.inv.map(x=>norm(x.name)+'|'+x.loc));
@@ -837,7 +882,7 @@ async function joinHousehold(raw){const code=fmtCode(raw);if(code.replace(/-/g,'
     if(!r.sid&&isS(SAMPLE_REC,r.name))continue;
     recs.push(r)}
   const stp=[...new Map([R.staples,S.staples].filter(Boolean).join(',').split(',').map(x=>x.trim()).filter(Boolean).map(x=>[x.toLowerCase(),x])).values()].join(', ');
-  S.list=list;S.inv=inv;S.recipes=recs;S.fod=Object.assign({},S.fod,R.fod);S.staples=stp||S.staples;S.starterSeen=[...new Set([...(S.starterSeen||[]),...R.seen])];S.members=Object.assign({},R.members,S.members);S.sample=false;
+  S.list=list;S.inv=inv;S.recipes=recs;S.fod=Object.assign({},S.fod,R.fod);S.staples=stp||S.staples;S.starterSeen=[...new Set([...(S.starterSeen||[]),...R.seen])];S.members=Object.assign({},R.members,S.members);S.sample=false;if(R.aisles)S.aisles=R.aisles;S.aisleOf=Object.assign({},S.aisleOf,R.aisleOf);
   const myPlan={};for(const d in S.plan||{}){const ids=(S.plan[d]||[]).map(id=>remap[id]||id).filter(id=>recs.some(x=>x.id===id));if(ids.length)myPlan[d]=ids}
   S.plan=Object.assign(myPlan,R.plan);planPrune();
   SY={code,cur:0,sh,out:{},ph:{},at:0,err:''};sySave();
