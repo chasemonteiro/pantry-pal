@@ -34,7 +34,11 @@ html,body{margin:0;height:100%;overscroll-behavior:none}
 html{background:var(--card);touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a,input,select,textarea,label{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none}
-body{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;overflow:hidden;height:var(--app-h,100%)}
+body{display:flex;flex-direction:column;position:relative;overflow:hidden}
+/* Fit the screen. Browser tab: what is visible. Home Screen app: the full screen. iOS 26 opens some
+   Home Screen apps one status bar short; 100vh plus the min-height rule lets it grow to the bottom edge. */
+html,body{height:100%;height:100dvh}
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}body{height:100%}}
 #saProbe{position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 header{flex:none;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 30px) max(18px,calc((100% - 720px)/2)) 6px;z-index:5;display:flex;align-items:center;gap:10px}
@@ -229,7 +233,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='22 (Dec 6)';
+const APP_VERSION='23 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -889,15 +893,14 @@ if(planPrune())save();
 
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
-  sheet('Settings',`<div class="card" style="padding:10px 14px"><b>Screen fit</b><div class="note" style="margin:2px 0 8px">If the tabs at the bottom sit too high or get cut off, try another option.</div><div class="seg" role="group" aria-label="Screen fit">${[['auto','Auto'],['full','Taller'],['view','Shorter']].map(([k,t])=>`<button class="sm" data-fit="${k}" aria-pressed="${(localStorage.getItem('pantrypal.fit')||'auto')===k}">${t}</button>`).join('')}</div><div class="note" id="fitInfo" style="margin:8px 0 0;font-size:12px"></div></div><div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<p class="note">${SY.code?'Everything is saved on this phone too, so it works without a connection.':'Everything is saved on this phone only.'} A backup is a copy you can paste into another phone. Recipe photos aren\u2019t part of the backup.</p>
+  sheet('Settings',`<div class="card" style="padding:6px 14px"><div class="note" id="fitInfo" style="margin:8px 0 0;font-size:12px"></div></div><div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<p class="note">${SY.code?'Everything is saved on this phone too, so it works without a connection.':'Everything is saved on this phone only.'} A backup is a copy you can paste into another phone. Recipe photos aren\u2019t part of the backup.</p>
   <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
   <p class="note">Separate items with commas.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
   <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button>
   ${S.sample?`<div class="card" style="padding:12px 14px;margin-top:14px"><b>Sample data</b><p class="note">The starting kitchen items and list are examples. Clearing them keeps your recipes.</p><button class="acc" id="clr" style="width:100%">Clear samples and start fresh</button></div>`:''}`,s=>{
     const bk=s.querySelector('#bk');bindHousehold(s);
-    const fi=()=>{const f=window.__fit||{};s.querySelector('#fitInfo').textContent=`Screen info: ${f.mode} · app ${f.sa?'icon':'browser'} · top ${f.top} · inner ${f.ih} · client ${f.ch} · screen ${f.sh} · vv ${f.vv} · used ${f.h}`};fi();
-    s.querySelectorAll('[data-fit]').forEach(b=>b.onclick=()=>{localStorage.setItem('pantrypal.fit',b.dataset.fit);fitHeight();s.querySelectorAll('[data-fit]').forEach(x=>x.setAttribute('aria-pressed',x===b));fi()});
+    fitHeight();{const f=window.__fit||{};s.querySelector('#fitInfo').textContent=`Screen info: ${f.sa?'icon':'browser'} · top ${f.top} · inner ${f.ih} · screen ${f.sh} · app ${f.bh}`}
     s.querySelector('#upd').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.lastChild.textContent='Updating…';save();
       try{await fetch('index.html?fresh='+Date.now(),{cache:'reload'})}catch(err){}
       try{if('caches' in window){for(const k of await caches.keys())await caches.delete(k)}}catch(err){}
@@ -915,11 +918,7 @@ $('#gear').onclick=()=>{
 // (content under the clock, safe-area top > 0) report a viewport that is short by the status bar, so use the
 // full screen height there. Icons added with a solid status bar (safe-area top = 0) report the right height.
 function fitHeight(){let pr=document.getElementById('saProbe');if(!pr){pr=document.createElement('div');pr.id='saProbe';document.body.appendChild(pr)}
-  const top=parseFloat(getComputedStyle(pr).paddingTop)||0;const portrait=window.matchMedia('(orientation: portrait)').matches;
-  const sa=window.navigator.standalone===true;const mode=localStorage.getItem('pantrypal.fit')||'auto';
-  const under=sa&&portrait&&top>0;const full=Math.max(window.innerHeight,document.documentElement.clientHeight,sa&&portrait?screen.height:0);
-  const h=mode==='full'?full:mode==='view'?window.innerHeight:(under?screen.height:window.innerHeight);document.documentElement.style.setProperty('--app-h',h+'px');
-  window.__fit={mode,sa,top,ih:window.innerHeight,ch:document.documentElement.clientHeight,sh:screen.height,vv:window.visualViewport?Math.round(window.visualViewport.height):0,h}}
+  window.__fit={sa:window.navigator.standalone===true,top:parseFloat(getComputedStyle(pr).paddingTop)||0,ih:window.innerHeight,sh:screen.height,bh:Math.round(document.body.getBoundingClientRect().height)}}
 fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
