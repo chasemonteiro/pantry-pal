@@ -131,6 +131,11 @@ h2.hh{font-family:var(--serif);font-size:30px;line-height:1.1;margin:0 0 14px}
 .ic.spring{background:light-dark(#E3EED9,#24331F);color:light-dark(#2E6B3A,#8FD19E)}.ic.summer{background:light-dark(#FBEBC8,#3A2E14);color:light-dark(#9A6510,#F2C14E)}.ic.fall{background:light-dark(#F6D9C6,#3A2418);color:light-dark(#B4532A,#E8A27E)}
 .avs{display:flex;flex:none}.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--honey);color:#2B2118;font-weight:700;border:2px solid var(--card);margin-left:-8px}.av:first-child{margin-left:0}
 @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}@keyframes spin{to{transform:rotate(360deg)}}
+.plan{padding:0;overflow:hidden}
+.pday{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 14px;min-height:52px;color:var(--ink);font:inherit}
+.pday:first-child{border-top:0}.pday:disabled{opacity:.55}
+.pday .dn{flex:none;width:84px;font-weight:700;font-size:15px;color:var(--brown)}
+.pday .pm{flex:1;font-size:16px;line-height:1.3}.pday .pm.none{color:var(--t-acc);font-weight:600}
 .peek{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px 14px}
 .peek p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .qa{display:flex;gap:8px}.qa input{flex:1;background:var(--soft);border-color:transparent}
@@ -223,7 +228,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='19 (Dec 6)';
+const APP_VERSION='20 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -396,16 +401,56 @@ function vHome(){
   <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}<span class="ribbon">${({Breakfast:'This morning',Lunch:'For lunch',Dinner:'Tonight'})[mealNow()]}</span></div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
    :`<div class="dinner"><div class="in">${emptyState('book','No recipes yet','Add a few favorites and this spot will suggest one each night.')}<div class="btns"><button class="pri" id="newR">Add a recipe</button></div></div></div>`}
   ${littleThings()}
+  ${planCard()}
   <div class="sec"><h3>Grocery list${open.length?` · ${open.length}`:''}</h3><button data-go="list">Open</button></div>
   <div class="peek"><p style="margin-top:10px">${open.length?open.slice(0,6).map(i=>esc(i.name)).join(', ')+(open.length>6?` and ${open.length-6} more`:''):'Nothing on the list.'}</p>
   <form class="qa" id="qaF"><input id="qaI" placeholder="Quick add to list" autocomplete="off" enterkeyhint="done" aria-label="Quick add to list"><button class="pri" aria-label="Add to list">Add</button></form></div></div>`;
   const c=$('#cook');if(c)c.onclick=()=>showRecipe(g.r);
   const o=$('#other');if(o)o.onclick=()=>{idea++;vHome();const d=$('.dinner');d.style.animation='none';void d.offsetWidth;d.style.animation='viewIn .3s cubic-bezier(.2,.8,.2,1)'};
   const n=$('#newR');if(n)n.onclick=()=>editRecipe(null);
+  bindPlan();
   const sd=$('#swd');if(sd)sd.onclick=()=>{const w=swapOfDay();if(w)fodSheet(w.k)};
   $('#view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   $('#qaF').onsubmit=e=>{e.preventDefault();const v=$('#qaI').value.trim();if(!v)return;const ok=addToList(v);save();vHome();toast(ok?'Added to your list':'Already on your list');$('#qaI').focus()};
 }
+
+// ---------- weekly meal plan (v20) ----------
+// S.plan = {'YYYY-MM-DD': [recipe ids]}; synced as coll 'plan', one record per day. Rolling week: today + 6 days.
+const planDays=()=>Array.from({length:7},(_,n)=>addDays(n));
+function planPrune(){if(!S.plan)return false;const t=addDays(0);let ch=false;for(const d in S.plan){if(d<t||!Array.isArray(S.plan[d])||!S.plan[d].length){delete S.plan[d];ch=true}}return ch}
+const planOf=d=>((S.plan&&S.plan[d])||[]).map(id=>S.recipes.find(r=>r.id===id)).filter(Boolean);
+function dayName(d,long){const n=planDays().indexOf(d);if(n===0)return'Today';if(n===1)return'Tomorrow';const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{weekday:long?'long':'short'})}
+function planSet(d,ids){S.plan=S.plan||{};ids=[...new Set(ids)];if(ids.length)S.plan[d]=ids;else delete S.plan[d];save()}
+function planAdd(d,r){planSet(d,[...((S.plan&&S.plan[d])||[]),r.id])}
+// everything the week's planned meals need that isn't in the kitchen or already on the list
+function planMissing(){const onList=new Set(S.list.filter(i=>!i.done).map(i=>norm(i.name))),seen=new Set(),out=[];
+  for(const d of planDays())for(const r of planOf(d))for(const line of r.ingredients){const p=parseIng(line);if(!p.name||haveIt(p.name))continue;
+    const k=norm(p.name);if(seen.has(k)||onList.has(k))continue;seen.add(k);out.push(line)}
+  return out}
+function planCard(){const days=planDays();const any=days.some(d=>planOf(d).length);const miss=any?planMissing():[];
+  return`<div class="sec"><h3>This week</h3>${any?'<button id="plClr">Clear</button>':''}</div>
+  <div class="card plan">${days.map(d=>{const rs=planOf(d);return`<button class="pday" data-day="${d}"><span class="dn">${esc(dayName(d))}</span>${rs.length?`<span class="pm">${rs.map(r=>esc(r.name)).join('<br>')}</span>`:'<span class="pm none">+ Pick a meal</span>'}</button>`}).join('')}</div>
+  ${any?(miss.length?`<button class="acc" id="plShop" style="width:100%;margin-top:10px">Add ${miss.length} missing to grocery list</button>`:'<p class="note" style="text-align:center">You have everything for this week’s meals.</p>'):'<p class="note">Tap a day to pick a recipe. Then one tap adds what you’re missing to the list.</p>'}`}
+function bindPlan(){const v=$('#view');if(planPrune())save();
+  v.querySelectorAll('.pday').forEach(b=>b.onclick=()=>{const d=b.dataset.day;planOf(d).length?planDaySheet(d):planPick(d)});
+  const sh=$('#plShop');if(sh)sh.onclick=()=>{let n=0;planMissing().forEach(l=>{if(addToList(l))n++});save();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
+  const c=$('#plClr');if(c)c.onclick=()=>{snap();S.plan={};save();render();toast('Week cleared',true)}}
+function planDaySheet(d){const rs=planOf(d);
+  sheet(dayName(d,true),`<div class="card">${rs.map(r=>`<div class="row" data-id="${r.id}"><div class="main" data-act="open" role="button" tabindex="0"><div class="nm">${esc(r.name)}</div><div class="sub">Tap to open the recipe</div></div><button class="sm" data-act="rm" aria-label="Remove ${esc(r.name)}">Remove</button></div>`).join('')}</div>
+  <button class="pri" id="plMore" style="width:100%;margin-top:4px">Add another meal</button>`,s=>{
+    s.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>{const r=S.recipes.find(x=>x.id===el.closest('[data-id]').dataset.id);if(!r)return;
+      if(el.dataset.act==='open')showRecipe(r);else{planSet(d,(S.plan[d]||[]).filter(id=>id!==r.id));render();planOf(d).length?planDaySheet(d):closeSheet();toast('Removed from '+dayName(d))}});
+    s.querySelector('#plMore').onclick=()=>planPick(d)})}
+function planPick(d){const sg=suggestions(),cur=new Set((S.plan&&S.plan[d])||[]);
+  const ord=sg.filter(x=>!cur.has(x.r.id)).sort((a,b)=>(b.r.fav?1:0)-(a.r.fav?1:0)||(a.r.meal==='Dinner'?0:1)-(b.r.meal==='Dinner'?0:1)||a.score-b.score);
+  const row=x=>`<div class="row" data-id="${x.r.id}" data-n="${esc(norm(x.r.name))}"><div class="main" role="button" tabindex="0"><div class="nm">${x.r.fav?'♥ ':''}${esc(x.r.name)}</div><div class="sub">${x.hi.length?`<span style="color:var(--t-high)">${x.hi.length} high FODMAP</span> · `:''}${x.miss.length?`Need ${x.miss.length} thing${x.miss.length>1?"s":""}`:'You have everything'}</div></div></div>`;
+  sheet('Pick for '+dayName(d,true).replace(/^Today$/,'today').replace(/^Tomorrow$/,'tomorrow'),ord.length?`<input id="ppq" type="search" placeholder="Search recipes" autocomplete="off" aria-label="Search recipes"><div class="card" id="ppl" style="margin-top:10px">${ord.map(row).join('')}</div>`:emptyState('book','No recipes yet','Add a recipe first, then plan it here.'),s=>{
+    s.querySelectorAll('#ppl .row').forEach(el=>el.onclick=()=>{const r=S.recipes.find(x=>x.id===el.dataset.id);if(!r)return;planAdd(d,r);closeSheet();render();toast(`${r.name} added to ${dayName(d)}`)});
+    const qi=s.querySelector('#ppq');if(qi)qi.oninput=()=>{const t=norm(qi.value);s.querySelectorAll('#ppl .row').forEach(el=>el.style.display=t&&!el.dataset.n.includes(t)?"none":"")}})}
+// from a recipe: choose a day
+function planFromRecipe(r){const days=planDays();
+  sheet('Add to which day?',`<div class="card plan">${days.map(d=>{const rs=planOf(d),has=rs.some(x=>x.id===r.id);return`<button class="pday" data-day="${d}"${has?' disabled':''}><span class="dn">${esc(dayName(d))}</span><span class="pm${rs.length?'':' none'}">${has?'✓ Already planned':rs.length?rs.map(x=>esc(x.name)).join('<br>'):'Free'}</span></button>`}).join('')}</div>`,s=>{
+    s.querySelectorAll('.pday').forEach(b=>b.onclick=()=>{planAdd(b.dataset.day,r);closeSheet();render();toast(`Added to ${dayName(b.dataset.day)}`)})})}
 
 // ---------- LIST ----------
 function vList(){
@@ -539,12 +584,14 @@ function showRecipe(r){
   ${md.length?`<div class="watch"><b>Watch portion</b>${md.map(x=>`<div class="sw"><b>${esc(x.name)}</b><span>${esc(x.f.sw||x.f.n||'')}</span></div>`).join('')}</div>`:''}
   <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
   ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
+  <button id="planR" style="width:100%;margin-top:8px">Add to this week’s plan</button>
   <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}</div>
   <div class="bar"><button id="favR" class="favb" aria-pressed="${!!r.fav}">${r.fav?'\u2665 Favorite':'\u2661 Favorite'}</button><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
     const am=s.querySelector('#addMiss');if(am)am.onclick=()=>{let n=0;miss.forEach(x=>{if(addToList(x.line))n++});save();closeSheet();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
     s.querySelector('#favR').onclick=e=>{r.fav=!r.fav;save();const b=e.currentTarget;b.setAttribute('aria-pressed',r.fav);b.textContent=(r.fav?'\u2665':'\u2661')+' Favorite';render();toast(r.fav?'Saved to favorites':'Removed from favorites')};
     s.querySelector('#phIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('Adding photo\u2026');try{await setPhoto(r,f);render();showRecipe(r);toast('Photo saved')}catch(err){toast('Couldn\u2019t use that photo')}};
     const pd=s.querySelector('#phDel');if(pd)pd.onclick=async()=>{try{await delPhoto(r)}catch(err){}render();showRecipe(r);toast('Photo removed')};
+    s.querySelector('#planR').onclick=()=>planFromRecipe(r);
     s.querySelector('#edR').onclick=()=>editRecipe(r);
     s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
     bindDots(s);
@@ -606,6 +653,7 @@ async function rpc(fn,body){const r=await fetch(SB_RPC+fn,{method:'POST',cache:'
 function syDocs(){const m={};
   [['list',S.list],['inv',S.inv],['recipe',S.recipes]].forEach(([c,a])=>(a||[]).forEach(x=>{if(x&&x.id)m[c+'/'+x.id]={coll:c,id:x.id,data:x}}));
   Object.keys(S.fod||{}).forEach(k=>m['fod/'+k]={coll:'fod',id:k,data:{l:S.fod[k]}});
+  Object.keys(S.plan||{}).forEach(d=>{const v=S.plan[d];if(Array.isArray(v)&&v.length)m['plan/'+d]={coll:'plan',id:d,data:{r:v.slice()}}});
   m['cfg/staples']={coll:'cfg',id:'staples',data:{v:S.staples??DEFAULT_STAPLES}};
   Object.entries(S.members||{}).forEach(([d,n])=>m['cfg/m:'+d]={coll:'cfg',id:'m:'+d,data:{v:n}});
   m['cfg/starterSeen']={coll:'cfg',id:'starterSeen',data:{v:[...new Set(S.starterSeen||[])].sort()}};
@@ -653,6 +701,7 @@ async function syApply(rows,fromPush){let ch=false;const pics=[],added=[];SY.ph=
     if(r.coll==='list'||r.coll==='inv'||r.coll==='recipe'){const a=r.coll==='list'?S.list:r.coll==='inv'?S.inv:S.recipes;const i=a.findIndex(x=>x.id===r.id);
       if(r.del){if(i>=0)a.splice(i,1)}else if(i>=0){const x=a[i];Object.keys(x).forEach(y=>delete x[y]);Object.assign(x,r.data)}else{a.push(r.data);if(r.coll==='list'&&r.data.by&&r.data.by!==meName()&&!r.data.done)added.push(r.data)}}
     else if(r.coll==='fod'){S.fod=S.fod||{};if(r.del)delete S.fod[r.id];else S.fod[r.id]=r.data.l}
+    else if(r.coll==='plan'){S.plan=S.plan||{};if(r.del||!r.data||!Array.isArray(r.data.r)||!r.data.r.length)delete S.plan[r.id];else S.plan[r.id]=r.data.r.slice()}
     else if(r.id.startsWith('m:')){S.members=S.members||{};if(r.del)delete S.members[r.id.slice(2)];else S.members[r.id.slice(2)]=r.data.v}
     else if(r.id==='staples'&&!r.del)S.staples=r.data.v;
     else if(r.id==='starterSeen'&&!r.del)S.starterSeen=[...new Set([...(S.starterSeen||[]),...(r.data.v||[])])]}
@@ -660,7 +709,7 @@ async function syApply(rows,fromPush){let ch=false;const pics=[],added=[];SY.ph=
   if(ch){undoSnap=null;save();syRedraw()}
   if(added.length){const who=[...new Set(added.map(x=>x.by))].join(' and ');toast(`${who} added ${added.length===1?added[0].name:added.length+' items'} to the list`)}
   for(const r of pics){try{const p=await rpc('pp_photo',{p_code:SY.code,p_id:r.id});if(p&&p[0]&&p[0].jpg){const b=fromB64(p[0].jpg);await phTx('readwrite',st=>st.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b);syRedraw()}SY.ph[r.id]=r.t}catch(e){}}}
-const syHas=(c,id)=>c==='cfg'?!!(id.startsWith('m:')&&S.members&&S.members[id.slice(2)]):c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
+const syHas=(c,id)=>c==='plan'?!!(S.plan&&S.plan[id]):c==='cfg'?!!(id.startsWith('m:')&&S.members&&S.members[id.slice(2)]):c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
 // the same starter recipe added on two phones: keep one copy (the lower id, so both phones agree)
 function syDedupe(){const by={};let n=0;
   for(const r of S.recipes.slice()){if(!r.sid)continue;const o=by[r.sid];if(!o){by[r.sid]=r;continue}
@@ -687,22 +736,24 @@ async function joinHousehold(raw){const code=fmtCode(raw);if(code.replace(/-/g,'
   try{localStorage.setItem(KEY+'.beforeSharing',JSON.stringify(S))}catch(e){}
   // read everything the household already has
   const rows=[];let cur=0;for(let g=0;g<40;g++){const r=await rpc('pp_pull',{p_code:code,p_since:cur,p_limit:300});rows.push(...r);if(r.length)cur=r[r.length-1].rev;if(r.length<300)break}
-  const R={list:[],inv:[],recipe:[],fod:{},staples:null,seen:[],members:{}},sh={},rph={};
+  const R={list:[],inv:[],recipe:[],fod:{},plan:{},staples:null,seen:[],members:{}},sh={},rph={};
   for(const r of rows){if(r.del)continue;const k=r.coll+'/'+r.id;if(r.coll==='photo'){rph[r.id]=1;continue}sh[k]=cj(r.data);
-    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[];else if(r.id.startsWith('m:'))R.members[r.id.slice(2)]=r.data.v}
+    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.coll==='plan'){if(r.data&&Array.isArray(r.data.r))R.plan[r.id]=r.data.r}else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[];else if(r.id.startsWith('m:'))R.members[r.id.slice(2)]=r.data.v}
   // merge this phone's things in, skipping duplicates and untouched sample data
   const sm=!!S.sample,isS=(arr,n)=>sm&&arr.includes(n);
   const rl=new Set(R.list.map(x=>norm(x.name))),ri=new Set(R.inv.map(x=>norm(x.name)+'|'+x.loc));
   const list=R.list.concat(S.list.filter(x=>!rl.has(norm(x.name))&&!isS(SAMPLE_LIST,x.name)));
   const inv=R.inv.concat(S.inv.filter(x=>!ri.has(norm(x.name)+'|'+x.loc)&&!isS(SAMPLE_INV,x.name)));
-  const recs=R.recipe.slice(),seen=new Set(R.seen),moves=[];
+  const recs=R.recipe.slice(),seen=new Set(R.seen),moves=[],remap={};
   for(const r of S.recipes){const m=recs.find(x=>(r.sid&&x.sid===r.sid)||(!r.sid&&!x.sid&&norm(x.name)===norm(r.name)));
-    if(m){if(r.fav)m.fav=true;if(PH[r.id]&&!rph[m.id])moves.push([r.id,m.id]);continue}
+    if(m){if(r.fav)m.fav=true;if(PH[r.id]&&!rph[m.id])moves.push([r.id,m.id]);if(m.id!==r.id)remap[r.id]=m.id;continue}
     if(r.sid&&seen.has(r.sid)&&!r.fav&&!PH[r.id])continue; // the household deleted this starter
     if(!r.sid&&isS(SAMPLE_REC,r.name))continue;
     recs.push(r)}
   const stp=[...new Map([R.staples,S.staples].filter(Boolean).join(',').split(',').map(x=>x.trim()).filter(Boolean).map(x=>[x.toLowerCase(),x])).values()].join(', ');
   S.list=list;S.inv=inv;S.recipes=recs;S.fod=Object.assign({},S.fod,R.fod);S.staples=stp||S.staples;S.starterSeen=[...new Set([...(S.starterSeen||[]),...R.seen])];S.members=Object.assign({},R.members,S.members);S.sample=false;
+  const myPlan={};for(const d in S.plan||{}){const ids=(S.plan[d]||[]).map(id=>remap[id]||id).filter(id=>recs.some(x=>x.id===id));if(ids.length)myPlan[d]=ids}
+  S.plan=Object.assign(myPlan,R.plan);planPrune();
   SY={code,cur:0,sh,out:{},ph:{},at:0,err:''};sySave();
   const keepIds=new Set(recs.map(r=>r.id));
   for(const[a,b]of moves)await movePhoto(a,b);
@@ -752,6 +803,7 @@ setInterval(()=>{if(SY.code&&document.visibilityState==='visible')syRun();syShow
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syKick(100)});
 window.addEventListener('online',()=>syKick(100));
 if(SY.code){SY.sh=SY.sh||{};SY.out=SY.out||{};syDiff();syKick(300)}
+if(planPrune())save();
 {const j=new URLSearchParams(location.search).get('join');if(j&&fmtCode(j)!==SY.code)setTimeout(()=>{if(SY.code)sheet('Switch households?',`<p>This phone already shares with household <b>${esc(SY.code)}</b>. To join a different one, stop sharing in Settings first.</p><button class="pri" data-close style="width:100%">OK</button>`);else joinSheet(j)},400)}
 
 // ---------- settings / backup ----------
