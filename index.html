@@ -92,6 +92,19 @@ button.dot{position:relative}button.dot::before{content:"";position:absolute;ins
 .ed{width:44px;min-height:44px;padding:0;background:none;border:0;color:var(--mute);flex:none;margin-right:-10px}.ed svg{width:20px;height:20px}
 .sw{margin-top:8px;display:flex;flex-direction:column;gap:2px}.sw .note{margin:0;font-size:14px}.sw b::first-letter{text-transform:uppercase}
 .watch{background:light-dark(#FBF0DC,#3A2E1C);border-radius:14px;padding:12px 14px;margin:10px 0}
+.fask{font-weight:600;color:var(--mute);margin:4px 2px 6px}.fh{font:700 20px/1.2 var(--serif);margin:18px 2px 10px}
+.fchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin:8px 0 4px;scrollbar-width:none}.fchips::-webkit-scrollbar{display:none}
+.fchip{flex:none;background:var(--brand2);color:var(--ink);border:0;border-radius:99px;padding:8px 14px;font-size:15px;min-height:40px;white-space:nowrap}.fchip.on{background:var(--ink);color:var(--bg)}
+.fcats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.fcat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink);min-height:104px}.fcat .fe{font-size:30px}.fcat b{font-size:15px;font-weight:600}.fcat small{font-size:12px;color:var(--t-low);font-weight:600}
+.fswaps{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.fswaps::-webkit-scrollbar{display:none}.fsw{flex:none;width:160px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}.fx{color:var(--t-high);font-weight:600;text-decoration:line-through;text-decoration-thickness:2px}.fyy{color:var(--t-low);font-weight:700;font-size:17px;margin-top:4px;line-height:1.25}
+.flane{border-radius:18px;padding:12px;margin-top:12px}.flane.low{background:light-dark(#E6F0E3,#22301F)}.flane.mod{background:light-dark(#F7EBD3,#3A2D16)}.flane.high{background:light-dark(#F8E1DC,#3A1E19)}.flane h3{margin:0 0 10px;display:flex;align-items:center;gap:8px;font-size:15px}.flane h3 .dot{font-size:13px;padding:3px 10px}.flane h3 small{font-weight:500;color:var(--mute);font-size:13px}
+.ftiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ftile{background:var(--card);border-radius:12px;padding:8px 6px;text-align:center;min-height:92px}.ftile .fe{font-size:26px}.ftile .fn{font-size:13px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.ftile .fs{font-size:11px;color:var(--mute);margin-top:2px}
+.fsr{background:var(--card);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;margin-bottom:6px;min-height:48px}.fsr .fe{font-size:22px}.fsr .fn{font-weight:600;flex:1}.fsr .fy{color:var(--t-low);font-weight:600;font-size:14px;text-align:right;max-width:55%}
+.row .fe{font-size:24px}
+.fans{border-radius:20px;padding:16px;margin-top:10px}.fans.low{background:light-dark(#E6F0E3,#22301F)}.fans.mod{background:light-dark(#F7EBD3,#3A2D16)}.fans.high{background:light-dark(#F8E1DC,#3A1E19)}.fans.unk{background:var(--soft)}
+.fans .fk{font-size:13px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}.fans .fv{font:700 26px/1.15 var(--serif);margin:4px 0 6px}.fans p{margin:6px 0;font-size:16px}
+.fbtn{display:flex;gap:8px;margin-top:12px}.fbtn button{flex:1;background:var(--card);color:var(--ink);border:0;border-radius:12px;padding:10px;font-weight:600;font-size:15px;min-height:44px}
+.ffix{font-size:14px;color:var(--mute);margin:8px 2px 0}
 .tap{cursor:pointer}.tap:active{background:var(--line)}.chev{color:var(--mute);font-size:22px;line-height:1;margin-left:-2px}.gbox{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}.glab{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-bottom:2px}.gval{font-size:18px;font-weight:600}
 details.browse summary{padding:14px;font-weight:600;cursor:pointer;min-height:44px}details.browse h2{padding-top:10px}
 button.sm.on{outline:3px solid var(--brown)}
@@ -797,30 +810,75 @@ async function importPhoto(r,url){
 }
 
 // ---------- FODMAP ----------
+// v28: FODMAP guide redesign ("mix"): Can I eat… search with an answer card, recent lookups, aisle tiles with sorted shelves
+const CATS=[['Vegetables','Veggies','🥕'],['Fruit','Fruit','🍓'],['Grains','Grains','🍚'],['Dairy','Dairy','🧀'],['Protein','Protein','🍗'],['Nuts & seeds','Nuts & seeds','🥜'],['Condiments','Sauces & spices','🧂'],['Drinks','Drinks','☕'],['Sweeteners','Sweets','🍯']];
+const FEMO=[['infused oil','🫒'],['lemon','🍋'],['lime','🍋'],['sprout','🌱'],['bamboo','🎍'],['beet','🥗'],['kraut','🥬'],['artichoke','🥔'],['papaya','🥭'],['guava','🍐'],['passion','🟣'],['sweet potato','🍠'],['ice cream','🍨'],['peanut','🥜'],['watermelon','🍉'],['blueberr','🫐'],['chocolate','🍫'],['coconut','🥥'],['juice','🧃'],['milk','🥛'],['yogurt','🥛'],['kefir','🥛'],['cheese','🧀'],['ricotta','🧀'],['butter','🧈'],['ghee','🧈'],['cream','🥛'],['carrot','🥕'],['potato','🥔'],['lettuce','🥬'],['spinach','🥬'],['kale','🥬'],['bok choy','🥬'],['cabbage','🥬'],['chard','🥬'],['collard','🥬'],['arugula','🥬'],['salad','🥗'],['cucumber','🥒'],['pickle','🥒'],['zucchini','🥒'],['squash','🎃'],['pumpkin','🎃'],['eggplant','🍆'],['chili','🌶️'],['chile','🌶️'],['jalape','🌶️'],['habanero','🌶️'],['poblano','🌶️'],['pepper','🫑'],['broccoli','🥦'],['tomato','🍅'],['ketchup','🍅'],['popcorn','🍿'],['corn','🌽'],['polenta','🌽'],['avocado','🥑'],['mushroom','🍄'],['garlic','🧄'],['onion','🧅'],['leek','🧅'],['shallot','🧅'],['chives','🌿'],['olive','🫒'],['edamame','🫛'],['pea','🫛'],['bean','🫘'],['lentil','🫘'],['chickpea','🫘'],['hummus','🫘'],['banana','🍌'],['plantain','🍌'],['strawberr','🍓'],['raspberr','🍓'],['cranberr','🍒'],['berr','🍓'],['grape','🍇'],['raisin','🍇'],['orange','🍊'],['mandarin','🍊'],['grapefruit','🍊'],['kumquat','🍊'],['lemon','🍋'],['kiwi','🥝'],['pineapple','🍍'],['melon','🍈'],['apple','🍎'],['pear','🍐'],['mango','🥭'],['cherr','🍒'],['peach','🍑'],['nectarine','🍑'],['apricot','🍑'],['plum','🍑'],['rice cake','🍘'],['cracker','🍘'],['rice','🍚'],['quinoa','🍚'],['noodle','🍜'],['ramen','🍜'],['pasta','🍝'],['croissant','🥐'],['bagel','🥯'],['bread','🍞'],['sourdough','🍞'],['oat','🥣'],['cereal','🥣'],['muesli','🥣'],['tortilla','🌮'],['taco','🌮'],['cookie','🍪'],['cake','🍰'],['pizza','🍕'],['bacon','🥓'],['meat','🥩'],['ham','🥩'],['sausage','🌭'],['egg','🥚'],['tuna','🐟'],['salmon','🐟'],['fish','🐟'],['shrimp','🦐'],['nut','🌰'],['almond','🌰'],['seed','🌻'],['flax','🌻'],['oil','🫒'],['honey','🍯'],['maple','🍁'],['sugar','🍬'],['sorbitol','🍬'],['jam','🍓'],['coffee','☕'],['tea','🍵'],['beer','🍺'],['wine','🍷'],['ginger','🫚'],['herb','🌿'],['salt','🧂'],['spice','🧂'],['seaweed','🍙'],['soy sauce','🥢'],['tofu','🥢'],['tempeh','🥢'],['flour','🌾'],['barley','🌾'],['couscous','🌾'],['mustard','🌭'],['sauce','🥫'],['stock','🥫'],['broth','🥫']];
+const femo=e=>{const s=norm(e.src+' '+e.k);const m=FEMO.find(([w])=>s.includes(w));if(m)return m[1];const c=CATS.find(c=>c[0]===e.cat);return c?c[2]:'🍽️'};
+const gName=s=>String(s).split(' (')[0].split(' / ')[0];
+function serveOf(n){const m=String(n||'').match(/^Low FODMAP serve:\s*([^.]*(?:\.\d[^.]*)*)/);if(!m)return'';let s=m[1].trim();const c=s.replace(/\s*\(.*$/,'').trim();return c||s}
+const FREC='pantrypal.fodrecent';
+const fodRecent=()=>{try{return JSON.parse(localStorage.getItem(FREC))||[]}catch(e){return[]}};
+function addRecent(src){try{localStorage.setItem(FREC,JSON.stringify([src,...fodRecent().filter(x=>x!==src)].slice(0,6)))}catch(e){}}
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+let FENT=null;
+function fodEnt(){if(FENT)return FENT;FENT=GUIDE.filter(g=>g[3]).map(([k,l,n,src])=>({k:k.split(',')[0].trim(),ks:k.split(',').map(x=>norm(x)).filter(Boolean),l,n,src,cat:(FODINFO[src]||[])[0]||'Condiments'}));return FENT}
+const lvOf=e=>S.fod[e.ks[0]]||e.l;
+function fodSearch(qn){const E=fodEnt();
+  const score=e=>{let b=9;for(const x of e.ks){if(x===qn)return 0;if(x.startsWith(qn))b=Math.min(b,1);else if(x.split(/[^a-z]+/).some(w=>w.startsWith(qn)))b=Math.min(b,2)}if(b===9&&norm(e.src).split(/[^a-z]+/).some(w=>w&&w.startsWith(qn)))b=3;return b};
+  let hit=E.map(e=>({e,s:score(e)})).filter(x=>x.s<9).sort((a,b)=>a.s-b.s||a.e.src.length-b.e.src.length).map(x=>x.e);
+  if(hit.length||qn.length<3)return{hit,fix:''};
+  // typo-friendly: compare with whole names and with the same-length start of each name
+  const lim=qn.length<=4?1:2,c=[];
+  for(const e of E){let best=9,w='';for(const x of e.ks){for(const y of [x,x.slice(0,qn.length),...x.split(' ')]){if(!y)continue;const d=lev(qn,y);if(d<best){best=d;w=x}}}if(best<=lim)c.push({e,d:best,w})}
+  c.sort((a,b)=>a.d-b.d||a.e.src.length-b.e.src.length);
+  return{hit:c.map(x=>x.e),fix:c.length?c[0].w:''}}
+let fcat='';
 function vFod(){
-  const mine=Object.entries(S.fod);
-  const ENT=GUIDE.filter(g=>g[3]).map(([k,l,n,src])=>({k:k.split(',')[0].trim(),ks:k.split(',').map(x=>norm(x)),l,n,src}));
-  const qn=norm(fq);const hit=qn?ENT.filter(e=>e.ks.some(x=>x.startsWith(qn)||x.split(/[^a-z]+/).some(w=>w.startsWith(qn)))||norm(e.src).split(/[^a-z]+/).some(w=>w&&w.startsWith(qn))):[];
-  const frow=e=>{const l=S.fod[e.ks[0]]||e.l;return `<div class="row tap" role="button" tabindex="0" data-g="${esc(e.src)}"><div class="main"><div class="nm">${esc(e.src)}</div><div class="sub">${esc(e.n)}</div></div><span class="dot ${l}">${LV[l]}</span><span class="chev" aria-hidden="true">›</span></div>`};
-  const res=fq&&!hit.length?fodOf(fq):null;
-  shell('fq',`<div class="add"><input id="fq" type="search" placeholder="Type a food, e.g. avo" aria-label="Look up a food" autocomplete="off"></div>`,`
-  ${res?`<div class="card tap" role="button" tabindex="0" data-f="${esc(fq)}" style="padding:14px"><div style="display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:20px">${esc(fq)}</b><span class="dot ${res.l}">${LV[res.l]}</span><span class="chev" aria-hidden="true">›</span></div>${res.n?`<p class="note">${esc(res.n)}</p>`:''}<p class="note">Tap to see more or set how it works for you.</p></div>`:''}
-  ${hit.length?`<div class="card"><h2>${hit.length} match${hit.length>1?'es':''}</h2>${hit.slice(0,40).map(frow).join('')}</div>`:''}
-  ${!fq?`<details class="card browse"><summary>Browse all ${ENT.length} foods</summary>${[['low','Low'],['mod','Watch portion'],['high','High']].map(([l,t])=>`<h2>${t}</h2>${ENT.filter(e=>e.l===l).sort((a,b)=>a.src.localeCompare(b.src)).map(frow).join('')}`).join('')}</details>`:''}
-  ${mine.length?`<div class="card"><h2>Your own settings</h2>${mine.map(([k,l])=>`<div class="row tap" role="button" tabindex="0" data-f="${esc(k)}"><div class="main"><div class="nm">${esc(k)}</div></div><span class="dot ${l}">${LV[l]}</span><span class="chev" aria-hidden="true">›</span></div>`).join('')}</div>`:''}
-  <div class="card" style="padding:4px 14px 12px"><h2 style="padding-left:0">How the flags work</h2>
-  <p style="margin:6px 0"><span class="dot low">Low</span> fine in normal portions &nbsp; <span class="dot mod">Watch portion</span> OK in small amounts &nbsp; <span class="dot high">High</span> avoid or swap &nbsp; <span class="dot unk">Unknown</span> not in the guide</p>
-  <p class="note">The guide built into the app rates ${GUIDE.filter(g=>g[3]).length} common foods for a typical meal, with serving notes. It is a starting point, not official data. The Monash University FODMAP app is the most reliable source. Tap any food for its full listing. If a food works differently for you, set it there (or tap its label anywhere in the app); your setting wins everywhere.</p></div>
-  <div class="card" style="padding:4px 14px 12px"><h2 style="padding-left:0">Common swaps</h2><ul style="margin:6px 0;padding-left:20px"><li>Garlic → garlic-infused oil</li><li>Onion → chives, scallion greens, or a pinch of asafoetida</li><li>Milk → lactose-free milk</li><li>Wheat pasta or bread → gluten-free, or spelt sourdough</li><li>Honey → maple syrup</li><li>Apple → orange, kiwi, or firm banana</li></ul></div>`);
+  const E=fodEnt(),mine=Object.entries(S.fod),qn=norm(fq);
+  const tile=e=>{const l=lvOf(e),sv=serveOf(e.n);return `<div class="ftile tap" role="button" tabindex="0" data-g="${esc(e.src)}"><div class="fe">${femo(e)}</div><div class="fn">${esc(gName(e.src))}</div><div class="fs">${esc(l==='low'?(sv&&!/^normal/.test(sv)?sv:'any amount'):sv||'small')}</div></div>`};
+  const srow=e=>{const sw=SWAP[e.src];return `<div class="fsr tap" role="button" tabindex="0" data-g="${esc(e.src)}"><span class="fe">${femo(e)}</span><span class="fn">${esc(gName(e.src))}</span>${sw?`<span class="fy">→ ${esc(sw.split(/[,;(]| or /)[0].trim())}</span>`:'<span class="chev" aria-hidden="true">›</span>'}</div>`};
+  const frow=e=>{const l=lvOf(e);return `<div class="row tap" role="button" tabindex="0" data-g="${esc(e.src)}"><span class="fe" aria-hidden="true">${femo(e)}</span><div class="main"><div class="nm">${esc(e.src)}</div><div class="sub">${esc(e.n||VERDICT[e.l])}</div></div><span class="dot ${l}">${LV[l]}</span><span class="chev" aria-hidden="true">›</span></div>`};
+  let body='';
+  if(qn){
+    const {hit,fix}=fodSearch(qn);
+    if(!hit.length){const res=fodOf(fq);
+      body=`<div class="fans ${res.l} tap" role="button" tabindex="0" data-f="${esc(fq)}"><div class="fk">${esc(fq)}</div><div class="fv">${res.l==='unk'?'Not in the guide yet':esc(VERDICT[res.l])}</div><p>${esc(res.n||'')}</p><p class="note">Tap to set how it works for you.</p></div>`}
+    else{const t=hit[0],l=lvOf(t),sv=serveOf(t.n),sw=SWAP[t.src],mineT=S.fod[t.ks[0]];
+      const head=mineT?{low:'Yes, it works for you',mod:'Yes, a little',high:'Best to skip (your setting)'}[l]:l==='low'?'Yes, enjoy it':l==='mod'?(sv?'Yes, a little: up to '+sv:'Yes, a little'):'Best to skip';
+      const rest=(t.n||'').replace(/^Low FODMAP serve:\s*([^.]*(?:\.\d[^.]*)*)\.?\s*/,'').replace(/^Best avoided\.\s*/,'');
+      body=`${fix&&!t.ks.some(x=>x.startsWith(qn))?`<p class="ffix">Showing <b>${esc(fix)}</b>. No exact match for “${esc(fq)}”.</p>`:''}
+      <div class="fans ${l}"><div class="fk">${femo(t)} ${esc(t.src)} · ${esc(LV[l])}</div><div class="fv">${esc(head)}</div>
+      ${l==='low'&&sv&&!/^normal/.test(sv)?`<p>Low FODMAP serve: ${esc(sv)}.</p>`:''}${rest?`<p>${esc(rest)}</p>`:''}${sw&&l!=='low'?`<p><b>${l==='high'?'Swap':'Tip'}:</b> ${esc(sw)}</p>`:''}
+      <div class="fbtn"><button data-g="${esc(t.src)}">Full listing</button>${l!=='high'?`<button data-addl="${esc(gName(t.src))}">Add to list</button>`:''}</div></div>
+      ${hit.length>1?`<div class="card"><h2>Also matches</h2>${hit.slice(1,40).map(frow).join('')}</div>`:''}`}
+  }else if(fcat){
+    const c=CATS.find(x=>x[0]===fcat)||CATS[0],inC=E.filter(e=>e.cat===c[0]).sort((a,b)=>a.src.localeCompare(b.src)),by=l=>inC.filter(e=>lvOf(e)===l);
+    body=`<div class="fchips">${CATS.map(x=>`<button class="fchip${x[0]===c[0]?' on':''}" data-cat="${esc(x[0])}">${x[2]} ${esc(x[1])}</button>`).join('')}</div>
+    ${by('low').length?`<div class="flane low"><h3><span class="dot low">Go for it</span><small>normal portions</small></h3><div class="ftiles">${by('low').map(tile).join('')}</div></div>`:''}
+    ${by('mod').length?`<div class="flane mod"><h3><span class="dot mod">Small amounts</span><small>stick to the serving</small></h3><div class="ftiles">${by('mod').map(tile).join('')}</div></div>`:''}
+    ${by('high').length?`<div class="flane high"><h3><span class="dot high">Swap these</span><small>best avoided</small></h3>${by('high').map(srow).join('')}</div>`:''}
+    <button class="ghost" data-cat="" style="width:100%;margin-top:8px">‹ All aisles</button>`;
+  }else{
+    const rec=fodRecent().filter(s=>E.some(e=>e.src===s));
+    body=`${rec.length?`<div class="fchips">${rec.map(s=>`<button class="fchip" data-g="${esc(s)}">🕘 ${esc(gName(s))}</button>`).join('')}</div>`:''}
+    <h2 class="fh">Browse by aisle</h2><div class="fcats">${CATS.map(c=>{const n=E.filter(e=>e.cat===c[0]&&lvOf(e)==='low').length;return `<button class="fcat" data-cat="${esc(c[0])}"><span class="fe">${c[2]}</span><b>${esc(c[1])}</b><small>${n} safe</small></button>`}).join('')}</div>
+    <h2 class="fh">Swap cheat sheet</h2><div class="fswaps">${[['Garlic','Garlic-infused oil','Strained, no pieces'],['Onion (all: white, red, brown, shallot)','Chives or scallion tops','Green parts only'],['Milk, cow\'s (regular)','Lactose-free milk',''],['Wheat pasta','Gluten-free or rice pasta',''],['Wheat bread (white or wholemeal)','Gluten-free or spelt sourdough',''],['Honey','Maple syrup',''],['Apple (all types)','Orange, kiwi or firm banana','']].map(([s,y,n])=>`<div class="fsw tap" role="button" tabindex="0" data-g="${esc(s)}"><div class="fx">${esc(gName(s).replace(/,.*/,''))}</div><div class="fyy">${esc(y)}</div>${n?`<div class="note">${esc(n)}</div>`:''}</div>`).join('')}</div>
+    ${mine.length?`<div class="card"><h2>Your own settings</h2>${mine.map(([k,l])=>`<div class="row tap" role="button" tabindex="0" data-f="${esc(k)}"><div class="main"><div class="nm">${esc(k)}</div></div><span class="dot ${l}">${LV[l]}</span><span class="chev" aria-hidden="true">›</span></div>`).join('')}</div>`:''}
+    <details class="card browse"><summary>How the ratings work</summary><div style="padding:0 14px 12px">
+    <p style="margin:6px 0"><span class="dot low">Low</span> fine in normal portions &nbsp; <span class="dot mod">Watch portion</span> OK in small amounts &nbsp; <span class="dot high">High</span> avoid or swap &nbsp; <span class="dot unk">Unknown</span> not in the guide</p>
+    <p class="note">The guide built into the app rates ${E.length} common foods for a typical meal, with serving notes. It is a starting point, not official data. The Monash University FODMAP app is the most reliable source. Tap any food for its full listing. If a food works differently for you, set it there (or tap its label anywhere in the app); your setting wins everywhere.</p></div></details>`;
+  }
+  shell('fq',`<div class="fask">Can I eat…</div><div class="add"><input id="fq" type="search" placeholder="Type any food, e.g. avocado" aria-label="Look up a food" autocomplete="off" autocorrect="off" spellcheck="false"></div>`,body);
   const f=$('#fq');if(document.activeElement!==f)f.value=fq;f.oninput=()=>{fq=f.value.trim();render()};
-  // v28: tap anywhere on a food to open its full listing
-  $('#res').onclick=ev=>{const r=ev.target.closest('[data-g],[data-f]');if(!r)return;if(r.dataset.g)guideSheet(r.dataset.g);else{const g=fodOf(r.dataset.f);g.src&&!g.mine?guideSheet(g.src):fodSheet(r.dataset.f)}};
+  $('#res').onclick=ev=>{const a=ev.target.closest('[data-addl]');if(a){toast(addToList(a.dataset.addl)?(save(),'Added '+a.dataset.addl+' to the list'):a.dataset.addl+' is already on the list');return}
+    const c=ev.target.closest('[data-cat]');if(c){fcat=c.dataset.cat;render();$('#view').scrollTop=0;window.scrollTo(0,0);return}
+    const r=ev.target.closest('[data-g],[data-f]');if(!r)return;if(r.dataset.g)guideSheet(r.dataset.g);else{const g=fodOf(r.dataset.f);g.src&&!g.mine?guideSheet(g.src):fodSheet(r.dataset.f)}};
 }
 // v28: full listing for one guide entry
 const VERDICT={low:'Fine in normal portions.',mod:'OK in small amounts. Stick to the serving below.',high:'Best avoided, or swapped for something below.'};
 const CONF={high:'Well tested (Monash or several sources agree).',medium:'Fairly sure. Most sources agree.',low:'Not sure. Sources disagree, so check the Monash app.'};
 function guideSheet(src){
-  const g=GUIDE.find(x=>x[3]===src);if(!g)return;const[keys,gl,note]=g,ks=keys.split(',').map(x=>x.trim()).filter(Boolean),k=norm(ks[0]);
+  const g=GUIDE.find(x=>x[3]===src);if(!g)return;addRecent(src);const[keys,gl,note]=g,ks=keys.split(',').map(x=>x.trim()).filter(Boolean),k=norm(ks[0]);
   const mine=S.fod[k],l=mine||gl,inf=FODINFO[src]||[],sw=SWAP[src];
   const types=(inf[1]||'').split(',').filter(Boolean).map(t=>({fructans:'Fructans',GOS:'GOS (galactans)',lactose:'Lactose','excess fructose':'Excess fructose',sorbitol:'Sorbitol',mannitol:'Mannitol'}[t]||t));
   const serve=(note.match(/^Low FODMAP serve:\s*([^.]*(?:\.\d[^.]*)*)\.?\s*/)||[]);const rest=(serve[0]?note.slice(serve[0].length):note).replace(/^Best avoided\.\s*/,'');
@@ -834,6 +892,7 @@ function guideSheet(src){
     ${types.length?`<div class="gbox"><div class="glab">${gl==='low'?'FODMAP type (in bigger amounts)':'What makes it high'}</div><div>${esc(types.join(', '))}</div></div>`:''}
     ${inf[2]?`<div class="gbox"><div class="glab">How sure the guide is</div><div>${esc(CONF[inf[2]]||'')}</div></div>`:''}
     ${also.length?`<div class="gbox"><div class="glab">Also covers</div><div>${esc(also.join(', '))}</div></div>`:''}
+    <button class="sm" id="gadd" style="margin-top:4px">Add ${esc(gName(src))} to the grocery list</button>
     <label>How does it work for you?</label><div class="bar">${['low','mod','high'].map(x=>`<button class="sm" data-set="${x}" ${mine===x?'style="outline:3px solid var(--brand)"':''}>${LV[x]}</button>`).join('')}</div>${mine?`<button class="ghost" id="reset">Go back to the built-in guide</button>`:''}</div>`,s=>{
     s.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{S.fod[k]=b.dataset.set;save();closeSheet();render();toast('Saved for '+src)});
     const r=s.querySelector('#reset');if(r)r.onclick=()=>{delete S.fod[k];save();closeSheet();render()};
@@ -844,6 +903,7 @@ function fodSheet(name){
   sheet(name,`<p><span class="dot ${f.l}">${LV[f.l]}</span>${f.src?` <span class="note">Guide entry: ${esc(f.src)}</span>`:''}</p>${f.n?`<p class="note">${esc(f.n)}</p>`:''}${f.sw&&f.l!=='low'?`<p><b>Swap:</b> ${esc(f.sw)}</p>`:''}<label>How does it work for you?</label><div class="bar">${['low','mod','high'].map(l=>`<button class="sm" data-set="${l}" ${S.fod[k]===l?'style="outline:3px solid var(--brand)"':''}>${LV[l]}</button>`).join('')}</div>${S.fod[k]?`<button class="ghost" id="reset">Go back to the built-in guide</button>`:''}`,s=>{
     s.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{S.fod[k]=b.dataset.set;save();closeSheet();render();toast('Saved for '+name)});
     const r=s.querySelector('#reset');if(r)r.onclick=()=>{delete S.fod[k];save();closeSheet();render()};
+    s.querySelector('#gadd').onclick=()=>{const n=gName(src);toast(addToList(n)?(save(),'Added '+n+' to the list'):n+' is already on the list')};
   });
 }
 function bindDots(root){root.querySelectorAll('[data-fod]').forEach(b=>b.onclick=e=>{e.stopPropagation();fodSheet(b.dataset.fod)})}
