@@ -233,7 +233,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='23 (Dec 6)';
+const APP_VERSION='24 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -241,7 +241,8 @@ let onSave=null;// household sharing hooks in here (v15)
 // names (v15): each phone's person is S.members[DEV]; shared so the other phone knows who did what
 const DEV=(()=>{let d='';try{d=localStorage.getItem('pantrypal.dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('pantrypal.dev',d)}}catch(e){d='x'}return d})();
 const meName=()=>(S&&S.members&&S.members[DEV])||'';
-const otherNames=()=>Object.entries(S.members||{}).filter(([d,n])=>d!==DEV&&n&&n!==meName()).map(([,n])=>n);
+// one person can show up under two phone ids (e.g. joined in Safari, then again from the Home Screen icon), so list each name once
+const otherNames=()=>{const me=norm(meName()),seen=new Set();return Object.entries(S.members||{}).filter(([d,n])=>{const k=norm(n);if(d===DEV||!k||k===me||seen.has(k))return false;seen.add(k);return true}).map(([,n])=>n)};
 function setMyName(n){n=String(n||'').trim().slice(0,30);S.members=S.members||{};if(n)S.members[DEV]=n;else delete S.members[DEV];save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(onSave)onSave()}
 load();
