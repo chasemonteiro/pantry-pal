@@ -278,7 +278,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='29 (Dec 7)';
+const APP_VERSION='30 (Dec 7)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -406,10 +406,47 @@ let animIn=true;
 function go(t){tab=t;animIn=true;render();animIn=false;const v=$('#view');v.scrollTop=0;v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
 const COVERS=[['#C9683F','#F6D9C6','#7C8B4E'],['#7C8B4E','#E8EBD3','#D9A441'],['#D9A441','#FBEBC8','#B4532A'],['#8E5A6B','#F1DCE2','#D9A441'],['#4F7C7A','#DCEBE8','#C9683F']];
 function hash(t){let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return h}
-function cover(name,steam){const [bg,lt,food]=COVERS[hash(name)%COVERS.length];const id='p'+(hash(name)%9999);
-  return`<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="${id}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.6" fill="${lt}" opacity=".28"/><circle cx="15" cy="15" r="1.2" fill="${lt}" opacity=".18"/></pattern></defs>
-  <rect width="320" height="150" fill="${bg}"/><rect width="320" height="150" fill="url(#${id})"/>
-  <ellipse cx="160" cy="128" rx="92" ry="10" fill="#000" opacity=".12"/>
+const STEAM=(lt,y)=>`<g class="steam" fill="none" stroke="${lt}" stroke-width="4" stroke-linecap="round" opacity=".85"><path d="M138 ${y}c-8-10 8-16 0-28"/><path d="M160 ${y-4}c-8-10 8-16 0-28"/><path d="M182 ${y}c-8-10 8-16 0-28"/></g>`;
+// One drawing per meal type; all sit on a light plate/board so they read on every background colour.
+const PLATE=(lt)=>`<ellipse cx="160" cy="132" rx="84" ry="9" fill="#000" opacity=".12"/><ellipse cx="160" cy="104" rx="72" ry="28" fill="${lt}"/><ellipse cx="160" cy="102" rx="54" ry="19" fill="none" stroke="#2B2118" stroke-opacity=".1" stroke-width="3"/><path d="M96 112c14 12 36 17 60 17" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+const MEALART={
+ Breakfast:(lt,steam)=>`${PLATE(lt)}${steam?STEAM(lt,58):''}
+  <path d="M112 100c-6-12 6-22 18-19 8-8 24-4 24 7 9 4 6 17-5 19-6 8-22 8-28 1-8 1-12-3-9-8z" fill="#FFFDF7"/><circle cx="134" cy="96" r="8.5" fill="#F2B33D"/><circle cx="131.5" cy="93.5" r="2.6" fill="#fff" opacity=".7"/>
+  <path d="M150 112c-4-10 6-17 15-15 7-6 20-3 20 6 8 4 4 14-5 15-5 6-18 6-23 1-6 0-9-3-7-7z" fill="#FFFDF7"/><circle cx="168" cy="106" r="7.5" fill="#F2B33D"/><circle cx="166" cy="104" r="2.2" fill="#fff" opacity=".7"/>
+  <path d="M176 84c6-5 12 5 18 0s12 5 18 0 10 3 12 2l-2 9c-4 1-8-3-12-1-6 5-12-5-18 0s-12-5-18 0z" fill="#B4532A"/><path d="M178 87c6-4 12 5 18 0s12 5 18 0 8 2 10 2" stroke="#F1C9A8" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M182 98c6-5 12 5 18 0s12 5 18 0 8 3 10 2l-2 9c-4 1-6-3-10-1-6 5-12-5-18 0s-12-5-18 0z" fill="#9C4524"/><path d="M184 101c6-4 12 5 18 0s12 5 18 0 6 2 8 2" stroke="#F1C9A8" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+ Lunch:(lt)=>`<ellipse cx="160" cy="132" rx="74" ry="8" fill="#000" opacity=".12"/><rect x="92" y="116" width="136" height="14" rx="7" fill="${lt}"/><rect x="92" y="116" width="136" height="5" rx="2.5" fill="#fff" opacity=".5"/>
+  <path d="M102 116h116a8 8 0 0 0 0-16H102a8 8 0 0 0 0 16z" fill="#E7B877"/><path d="M106 104h108" stroke="#C98E4A" stroke-width="2" stroke-opacity=".5"/>
+  <path d="M100 100c6-8 12 6 18-2s12 6 18-2 12 6 18-2 12 6 18-2 12 6 18-2 12 6 18-2 10 4 12 4" stroke="#7FA049" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="104" y="84" width="112" height="9" rx="4.5" fill="#D9543A"/><rect x="104" y="84" width="112" height="3" rx="1.5" fill="#fff" opacity=".3"/>
+  <path d="M100 78h120l-6 8-10-2-8 10-10-8-12 4-8-6-14 7-10-7-12 5-10-6-10 4z" fill="#F2C14E"/>
+  <path d="M96 78c0-26 26-36 64-36s64 10 64 36z" fill="#E7B877"/><path d="M108 70c4-14 22-20 44-21" stroke="#fff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <g fill="#FBF0DA" opacity=".9"><ellipse cx="148" cy="58" rx="2.4" ry="1.4"/><ellipse cx="170" cy="54" rx="2.4" ry="1.4" transform="rotate(-20 170 54)"/><ellipse cx="188" cy="62" rx="2.4" ry="1.4"/><ellipse cx="132" cy="64" rx="2.4" ry="1.4" transform="rotate(25 132 64)"/></g>
+  <path d="M160 42V24" stroke="#C9A06A" stroke-width="3" stroke-linecap="round"/><circle cx="160" cy="24" r="5" fill="#7C8B4E"/>`,
+ Dinner:(lt,steam)=>`${PLATE(lt)}${steam?STEAM(lt,56):''}
+  <path d="M110 98c-4-14 10-24 28-22 14-8 34-4 38 8 10 6 6 22-8 24-12 8-38 8-50 2-6 0-10-6-8-12z" fill="#8A3E26"/><path d="M118 96c0-10 10-16 24-14 12-6 26-3 29 6 8 4 4 14-6 16-10 6-30 6-40 1-5 0-8-4-7-9z" fill="#A9502F"/>
+  <path d="M126 90l12-8M136 96l18-12M150 98l14-10" stroke="#5E2817" stroke-width="3.5" stroke-linecap="round"/><path d="M126 85c4-3 9-4 14-4" stroke="#fff" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <g><path d="M190 104v-8" stroke="#5E7A35" stroke-width="5" stroke-linecap="round"/><circle cx="184" cy="92" r="7" fill="#6E9440"/><circle cx="194" cy="89" r="7.5" fill="#7FA049"/><circle cx="190" cy="84" r="6" fill="#8DB055"/></g>
+  <g><path d="M208 108v-7" stroke="#5E7A35" stroke-width="5" stroke-linecap="round"/><circle cx="203" cy="98" r="6" fill="#6E9440"/><circle cx="212" cy="96" r="6.5" fill="#7FA049"/></g>
+  <path d="M172 116c2-6 10-8 16-5 5-4 13-2 14 4 1 5-4 8-10 8h-14c-5 0-7-3-6-7z" fill="#F2D38A"/><path d="M178 114c4-3 8-3 11-1" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+ Snack:(lt)=>`<ellipse cx="160" cy="130" rx="80" ry="9" fill="#000" opacity=".12"/>
+  <circle cx="134" cy="70" r="18" fill="#E8862E"/><circle cx="129" cy="64" r="4" fill="#fff" opacity=".35"/><path d="M134 52l2-5" stroke="#5E7A35" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="184" cy="68" r="17" fill="#B8C94A"/><path d="M184 51c2-6 8-7 11-6-2 4-6 6-11 6z" fill="#5E7A35"/><circle cx="179" cy="62" r="4" fill="#fff" opacity=".35"/>
+  <path d="M146 64c4-16 26-18 32-4-8-6-22-6-32 4z" fill="#F2C14E"/>
+  <path d="M160 80c-6-10 4-18 12-10 8-8 18 0 12 10l-12 14z" fill="#D9543A"/><g fill="#FBE3B0"><circle cx="166" cy="78" r="1.1"/><circle cx="174" cy="77" r="1.1"/><circle cx="170" cy="84" r="1.1"/><circle cx="178" cy="82" r="1.1"/></g><path d="M166 70c2-3 4-3 6-1 2-2 5-2 6 1" stroke="#5E7A35" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M90 82h140c0 30-30 46-70 46s-70-16-70-46z" fill="${lt}"/><path d="M90 82h140" stroke="#2B2118" stroke-opacity=".18" stroke-width="3"/><path d="M106 96c10 18 30 24 54 24" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round" fill="none"/>`,
+ Dessert:(lt)=>`<ellipse cx="160" cy="132" rx="70" ry="8" fill="#000" opacity=".12"/><ellipse cx="160" cy="122" rx="62" ry="12" fill="${lt}"/><ellipse cx="160" cy="120" rx="46" ry="7" fill="none" stroke="#2B2118" stroke-opacity=".1" stroke-width="2.5"/>
+  <path d="M128 76h64l-8 44h-48z" fill="#E9A3B3"/><path d="M138 78l4 42M150 78l1 42M162 78v42M174 78l-2 42M186 78l-4 42" stroke="#B8667A" stroke-width="2.5" stroke-opacity=".6"/>
+  <path d="M122 78c-6 0-6-10 2-12-2-10 8-16 16-12 2-10 16-14 22-6 8-6 22-2 22 8 10-2 16 8 10 14 6 4 2 10-4 10z" fill="#FFF6EA"/><path d="M134 70c8-4 18-4 26-2M150 58c6-2 12-1 16 2" stroke="#E9D6BD" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <g fill="#D9543A"><rect x="140" y="62" width="5" height="2.4" rx="1.2" transform="rotate(30 142 63)"/><rect x="176" y="66" width="5" height="2.4" rx="1.2" transform="rotate(-25 178 67)"/></g><g fill="#7FA049"><rect x="158" y="54" width="5" height="2.4" rx="1.2" transform="rotate(-40 160 55)"/><rect x="132" y="72" width="5" height="2.4" rx="1.2"/></g><g fill="#F2C14E"><rect x="186" y="72" width="5" height="2.4" rx="1.2" transform="rotate(50 188 73)"/><rect x="166" y="64" width="5" height="2.4" rx="1.2" transform="rotate(15 168 65)"/></g>
+  <path d="M162 46c2-6 6-10 12-12" stroke="#5E7A35" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="161" cy="47" r="8" fill="#C0283A"/><circle cx="158" cy="44" r="2.4" fill="#fff" opacity=".5"/>`
+};
+function cover(name,steam,meal){const [bg,lt,food]=COVERS[hash(name)%COVERS.length];const id='p'+(hash(name)%9999);
+  const bgs=`<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="${id}" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.6" fill="${lt}" opacity=".28"/><circle cx="15" cy="15" r="1.2" fill="${lt}" opacity=".18"/></pattern></defs>
+  <rect width="320" height="150" fill="${bg}"/><rect width="320" height="150" fill="url(#${id})"/>`;
+  if(MEALART[meal])return bgs+MEALART[meal](lt,steam)+'</svg>';
+  // No meal type: the original steaming bowl.
+  return bgs+`<ellipse cx="160" cy="128" rx="92" ry="10" fill="#000" opacity=".12"/>
   <g class="${steam?'steam':''}" fill="none" stroke="${lt}" stroke-width="4" stroke-linecap="round" opacity=".85"><path d="M134 54c-8-10 8-16 0-28"/><path d="M160 50c-8-10 8-16 0-28"/><path d="M186 54c-8-10 8-16 0-28"/></g>
   <circle cx="132" cy="78" r="13" fill="${food}"/><circle cx="160" cy="72" r="15" fill="${lt}"/><circle cx="188" cy="79" r="12" fill="${food}" opacity=".85"/>
   <path d="M88 82h144c0 30-30 48-72 48s-72-18-72-48z" fill="${lt}"/><path d="M88 82h144" stroke="#2B2118" stroke-opacity=".18" stroke-width="3"/>
@@ -619,7 +656,7 @@ async function phLoad(){try{const db=await phDB();const ids=new Set(S.recipes.ma
 function shrink(file,max=1000){return new Promise((ok,no)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no('blob'),'image/jpeg',.8)};im.onerror=()=>{URL.revokeObjectURL(u);no('img')};im.src=u})}
 async function setPhoto(r,file){const b=await shrink(file);await phTx('readwrite',st=>st.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b);syPhoto(r.id)}
 async function delPhoto(r,fromOther){await phTx('readwrite',st=>st.delete(r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);delete PH[r.id];if(!fromOther)syPhoto(r.id,true)}
-const pic=(r,steam)=>PH[r.id]?`<img class="ph" src="${PH[r.id]}" alt="">`:cover(r.name,steam);
+const pic=(r,steam)=>PH[r.id]?`<img class="ph" src="${PH[r.id]}" alt="">`:cover(r.name,steam,r.meal);
 
 // ---------- RECIPES ----------
 let rq='';
