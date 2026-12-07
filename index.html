@@ -206,6 +206,22 @@ nav .home[aria-current=page] .disc{animation:hop .35s cubic-bezier(.3,1.6,.5,1)}
 .phb{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
 .phbtn{display:inline-flex;align-items:center;min-height:44px;margin:0;box-sizing:border-box;padding:0 14px;border-radius:99px;background:rgba(28,22,17,.72);color:#fff;border:0;font-size:14px;font-weight:600;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
 .pchk{display:flex!important;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:16px;font-weight:600;color:var(--ink)}.pchk input[type=checkbox]{-webkit-appearance:checkbox;appearance:auto;flex:none;width:22px;height:22px;min-height:0;padding:0;margin:0;border-radius:4px;accent-color:var(--acc)}
+/* v26 what can I make? */
+.ic.pot{background:light-dark(#FBEBC8,#3A2E18);color:light-dark(#8A4B12,#F2C14E)}
+.mkfind{margin:0 0 14px}
+.mkh{margin:14px 0 6px;font-family:var(--serif);font-size:19px}.mkh span{font-family:inherit;font-size:14px;color:var(--mute);font-weight:400}
+.mkl{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brown);margin:12px 0 0}
+.mk{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.mk .op{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:12px 14px 6px;color:var(--ink);font:inherit;min-height:0}
+.mk .th{flex:none;width:58px;height:58px;border-radius:12px;overflow:hidden}.mk .th svg,.mk .th img{display:block;width:100%;height:100%;object-fit:cover}
+.mk .tx{flex:1;min-width:0}.mk .tx b{display:block;font-family:var(--serif);font-size:17px;line-height:1.2}
+.mk .meter{display:block;height:6px;border-radius:99px;background:var(--line);margin:7px 0 4px;overflow:hidden}.mk .meter i{display:block;height:100%;border-radius:99px;background:var(--low)}
+.mk .m{display:block;font-size:13px;color:var(--mute)}
+.mk .ln{margin:0;padding:2px 14px;font-size:14px;line-height:1.4}.mk .ln b{font-weight:600}.mk .ln .ol{color:var(--mute)}
+.mk .ln.have{color:var(--t-low);font-weight:600}
+.mk .ft{display:flex;align-items:center;gap:8px;padding:8px 14px 12px;flex-wrap:wrap}.mk .ft .fl{flex:1;font-size:13px;font-weight:600}
+.mk .fl.low{color:var(--t-low)}.mk .fl.hi{color:var(--t-high)}.mk .fl.mod{color:var(--brown)}
+.mk .ft button{min-height:40px}
 </style>
 </head>
 <body>
@@ -395,7 +411,7 @@ function swapOfDay(){const L=GUIDE.filter(g=>g[1]==='high'&&g[3]&&SWAP[g[3]]);if
 function littleThings(){const m=new Date().getMonth();const se=SEASON.find(x=>x[0].includes(m));const sw=swapOfDay();
   const others={};S.list.filter(i=>!i.done&&i.by&&i.by!==meName()).forEach(i=>others[i.by]=(others[i.by]||0)+1);
   const who=Object.entries(others);const ini=n=>esc(String(n).trim().charAt(0).toUpperCase());
-  return`<div class="little">
+  return`<div class="little">${makeBtn()}
   ${who.length?`<button class="lt" data-go="list"><span class="avs">${who.slice(0,3).map(([n])=>`<span class="av">${ini(n)}</span>`).join('')}</span><span><b>${who.map(([n,c])=>`${esc(n)} added ${c} thing${c>1?'s':''}`).join(', ')}</b><span class="note">to the grocery list</span></span></button>`:''}
   ${sw?`<button class="lt" id="swd"><span class="ic leaf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-9 4 0 8 2 8 6 0-6 3-10 8-12 0 9-3 15-8 15z"/></svg></span><span><span class="lab">Swap of the day</span><b>${esc(sw.from)} → ${esc(sw.to)}</b></span></button>`:''}
   ${se?`<div class="lt"><span class="ic ${se[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${SEASON_ART[se[1]]}</svg></span><span><span class="lab">In season this ${se[1]}</span><b>${se[2]}</b><span class="note">All low FODMAP in normal portions.</span></span></div>`:''}</div>`}
@@ -417,6 +433,7 @@ function vHome(){
   const o=$('#other');if(o)o.onclick=()=>{idea++;vHome();const d=$('.dinner');d.style.animation='none';void d.offsetWidth;d.style.animation='viewIn .3s cubic-bezier(.2,.8,.2,1)'};
   const n=$('#newR');if(n)n.onclick=()=>editRecipe(null);
   bindPlan();
+  const mg=$('#mkGo');if(mg)mg.onclick=()=>makeSheet();
   const sd=$('#swd');if(sd)sd.onclick=()=>{const w=swapOfDay();if(w)fodSheet(w.k)};
   $('#view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   $('#qaF').onsubmit=e=>{e.preventDefault();const v=$('#qaI').value.trim();if(!v)return;const ok=addToList(v);save();vHome();toast(ok?'Added to your list':'Already on your list');$('#qaI').focus()};
@@ -541,23 +558,25 @@ function vKitchen(){
   const items=S.inv.filter(i=>(locF==='All'||i.loc===locF)&&(!q||norm(i.name).includes(norm(q))))
     .sort((a,b)=>a.name.localeCompare(b.name));
   const groups=locF==='All'?LOCS:[locF];
-  shell('kq',`<div class="add"><input id="kq" type="search" placeholder="Search your kitchen" aria-label="Search kitchen"><button class="pri" id="kAdd">Add</button></div>`,`
+  shell('kq',`<div class="add"><input id="kq" type="search" placeholder="Search your kitchen" aria-label="Search kitchen"><button class="pri" id="kAdd">Add</button></div>`,`${!q&&S.inv.length?`<div class="mkfind">${makeBtn()}</div>`:''}
   <div class="seg" role="group" aria-label="Filter by place">${['All',...LOCS].map(l=>`<button aria-pressed="${l===locF}" data-loc="${l}">${l} <span style="opacity:.7">${l==='All'?S.inv.length:S.inv.filter(i=>i.loc===l).length}</span></button>`).join('')}</div>
   ${items.length?groups.map(g=>{const gi=items.filter(i=>i.loc===g);return gi.length?`<div class="card"><h2>${g}</h2>${gi.map(i=>`<div class="row" data-id="${i.id}"><div class="main" data-act="edit" role="button" tabindex="0" aria-label="Edit ${esc(i.name)}"><div class="nm">${esc(i.name)}</div></div>${dot(i.name)}<div class="qty"><button data-act="dec" aria-label="Less ${esc(i.name)}">−</button><span>${esc(i.qty)}</span><button data-act="inc" aria-label="More ${esc(i.name)}">+</button></div></div>`).join('')}</div>`:''}).join(''):(q?`<div class="empty">Nothing matches.</div>`:emptyState('fridge','Your kitchen is empty','Check items off your list and tap Put away, or tap Add.'))}`);
   $('#view').querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{locF=b.dataset.loc;render()});
   const kq=$('#kq');if(document.activeElement!==kq)kq.value=q;kq.oninput=()=>{q=kq.value;render()};
   $('#kAdd').onclick=()=>editInv(null);
+  const mg=$('#mkGo');if(mg)mg.onclick=()=>makeSheet();
   bindRows(S.inv,{edit:editInv,inc:i=>{i.qty=stepQty(i.qty,1);save();render()},dec:i=>{const n=stepQty(i.qty,-1);if(qtyNum(n)===0)usedUp(i);else{i.qty=n;save();render()}}});
 }
 function usedUp(i){snap();S.inv=S.inv.filter(x=>x!==i);const added=addToList(i.name,'');save();render();toast(`${i.name} used up${added?', added to list':''}`,true)}
 function editInv(it){
   const n=!it;it=it||{name:'',qty:'1',loc:locF==='All'?'Fridge':locF,exp:''};
-  sheet(n?'Add to kitchen':'Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}" required><div class="grid2"><div><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}"></div><div><label for="el">Where</label><select id="el">${LOCS.map(l=>`<option ${l===it.loc?'selected':''}>${l}</option>`).join('')}</select></div></div><div class="bar"><button class="pri">Save</button>${n?'':'<button type="button" id="used">Used up</button><button type="button" class="acc" id="del">Delete</button>'}</div></form>`,s=>{
+  sheet(n?'Add to kitchen':'Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}" required><div class="grid2"><div><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}"></div><div><label for="el">Where</label><select id="el">${LOCS.map(l=>`<option ${l===it.loc?'selected':''}>${l}</option>`).join('')}</select></div></div>${n?'':'<button type="button" id="mkIt" style="width:100%;margin-top:12px">What can I make with this?</button>'}<div class="bar"><button class="pri">Save</button>${n?'':'<button type="button" id="used">Used up</button><button type="button" class="acc" id="del">Delete</button>'}</div></form>`,s=>{
     s.querySelector('#ef').onsubmit=e=>{e.preventDefault();const name=s.querySelector('#en').value.trim();if(!name)return;
       Object.assign(it,{name,qty:s.querySelector('#eq').value.trim(),loc:s.querySelector('#el').value});
       if(n){it.id=uid();S.inv.push(it)}save();closeSheet();render()};
     if(!n){s.querySelector('#del').onclick=()=>{snap();S.inv=S.inv.filter(x=>x!==it);save();closeSheet();render();toast('Item deleted',true)};
-      s.querySelector('#used').onclick=()=>{closeSheet();usedUp(it)}}
+      s.querySelector('#used').onclick=()=>{closeSheet();usedUp(it)};
+      s.querySelector('#mkIt').onclick=()=>makeSheet([it.id])}
   });
 }
 
@@ -621,10 +640,52 @@ function recBody(){
    +shelf('Takeout copycats','Low FODMAP takes on restaurant favorites',all.filter(x=>isCopy(x.r)).sort(byReady),'copy')
    +MEALS.map(m=>shelf(mealLabel(m),'',all.filter(x=>x.r.meal===m).sort(byReady),m)).join('');
 }
-function showRecipe(r){
+// ---------- what can I make? (v26) ----------
+// Ranks recipes by how much of them is already in the kitchen. Staples count as on hand; only recipes that use at least one kitchen item show.
+let mk={use:[],meal:'',low:false,more:false};
+const onListNow=name=>S.list.some(i=>!i.done&&norm(i.name)===norm(name));
+function makeInfo(r){const ing=r.ingredients.map(l=>({line:l,...parseIng(l)})).filter(x=>x.name);
+  const have=[],miss=[];let st=0;
+  ing.forEach(x=>{const h=haveIt(x.name);if(!h)miss.push({...x,on:onListNow(x.name)});else if(h.staple)st++;else if(!have.some(v=>v.id===h.id))have.push(h)});
+  const f=ing.map(x=>recipeFod(x,r.serves).l);
+  return{r,have,miss,st,n:ing.length,hi:f.filter(l=>l==='high').length,md:f.filter(l=>l==='mod').length}}
+function makeList(){return S.recipes.map(makeInfo).filter(x=>x.have.length&&(!mk.meal||x.r.meal===mk.meal)&&(!mk.low||!x.hi)&&mk.use.every(id=>x.have.some(h=>h.id===id)))
+  .sort((a,b)=>a.miss.length-b.miss.length||b.have.length-a.have.length||a.hi-b.hi||a.r.name.localeCompare(b.r.name))}
+function makeCount(){const all=S.recipes.map(makeInfo).filter(x=>x.have.length);return{ready:all.filter(x=>!x.miss.length).length,close:all.filter(x=>x.miss.length&&x.miss.length<=2).length}}
+function makeBtn(){if(!S.inv.length)return'';const c=makeCount();
+  return`<button class="lt" id="mkGo"><span class="ic pot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 11h20M9 7c0-1 1-1.5 1-2.5M14 7c0-1 1-1.5 1-2.5"/></svg></span><span><span class="lab">What can I make?</span><b>${c.ready?`${c.ready} recipe${c.ready>1?'s':''} ready from your kitchen`:c.close?`${c.close} recipe${c.close>1?'s need':' needs'} just 1 or 2 things`:'Find recipes that use what you have'}</b>${c.ready&&c.close?`<span class="note">${c.close} more need just 1 or 2 things</span>`:''}</span></button>`}
+function mkCard(x){const r=x.r,on=x.n-x.miss.length,pct=x.n?Math.round(on/x.n*100):0,toAdd=x.miss.filter(m=>!m.on).length;
+  const fl=x.hi?`<span class="fl hi">${x.hi} high FODMAP · swaps inside</span>`:x.md?'<span class="fl mod">Low FODMAP · watch portions</span>':'<span class="fl low">✓ Low FODMAP</span>';
+  return`<div class="mk" data-r="${r.id}"><button class="op" data-mk="open"><span class="th">${pic(r,false)}</span><span class="tx"><b>${esc(r.name)}</b><span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="m">${on} of ${x.n} ingredients on hand</span></span></button>
+  <p class="ln"><b>Uses</b> ${x.have.map(h=>esc(h.name.toLowerCase())).join(', ')}</p>
+  ${x.miss.length?`<p class="ln"><b>Need</b> ${x.miss.map(m=>esc(m.name)+(m.on?' <span class="ol">(on list)</span>':'')).join(', ')}</p>`:'<p class="ln have">✓ You have everything</p>'}
+  <div class="ft">${fl}${toAdd?`<button class="sm acc" data-mk="add">+ Add ${toAdd} to list</button>`:x.miss.length?'<span class="note" style="margin:0">On your list</span>':''}</div></div>`}
+function mkResults(){const L=makeList();
+  if(!L.length)return emptyState('book',mk.use.length?'Nothing uses all of those':'No matches',mk.use.length?'Try picking fewer kitchen items.':'Try another meal, or turn off Low FODMAP only.');
+  const ready=L.filter(x=>!x.miss.length),close=L.filter(x=>x.miss.length&&x.miss.length<=2),far=L.filter(x=>x.miss.length>2);
+  const sec=(t,xs,lim=xs.length)=>xs.length&&lim?`<h3 class="mkh">${t} <span>${xs.length}</span></h3>${xs.slice(0,lim).map(mkCard).join('')}`:'';
+  const lim=mk.more?far.length:Math.max(0,6-ready.length-close.length),rest=far.length-lim;
+  return sec('Ready to make',ready)+sec('Need 1 or 2 things',close)+sec('Need a few more things',far,lim)+(rest>0?`<button id="mkMore" style="width:100%">Show ${rest} more that need 3+ things</button>`:'')}
+function makeSheet(useIds){if(useIds)mk={use:useIds,meal:'',low:false,more:false};mk.use=mk.use.filter(id=>S.inv.some(i=>i.id===id));
+  if(!S.inv.length){sheet('What can I make?',`${emptyState('fridge','Your kitchen is empty','Add what’s in your fridge and pantry, and this will find recipes that use it.')}<button class="pri" id="mkK" style="width:100%">Go to Kitchen</button>`,s=>{s.querySelector('#mkK').onclick=()=>{closeSheet();go('kitchen')}});return}
+  const inv=[...S.inv].sort((a,b)=>(mk.use.includes(b.id)-mk.use.includes(a.id))||a.name.localeCompare(b.name));
+  sheet('What can I make?',`<p class="note" style="margin-top:0">Recipes ranked by what’s already in your kitchen. Salt, oil and other staples count as on hand.</p>
+  <p class="mkl">Use up</p><div class="tg" role="group" aria-label="Must use">${inv.map(i=>`<button data-use="${i.id}" aria-pressed="${mk.use.includes(i.id)}">${esc(i.name)}</button>`).join('')}</div>
+  <div class="tg" role="group" aria-label="Meal">${['',...MEALS].map(m=>`<button data-mm="${m}" aria-pressed="${mk.meal===m}">${m?MEAL_IC[m]+' '+mealLabel(m):'Any meal'}</button>`).join('')}<button data-low aria-pressed="${mk.low}">Low FODMAP only</button></div>
+  <div id="mkRes">${mkResults()}</div>`,s=>{
+    const redo=()=>{const R=s.querySelector('#mkRes');R.innerHTML=mkResults();bindRes()};
+    s.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{const id=b.dataset.use;mk.use=mk.use.includes(id)?mk.use.filter(x=>x!==id):[...mk.use,id];b.setAttribute('aria-pressed',mk.use.includes(id));mk.more=false;redo()});
+    s.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{mk.meal=b.dataset.mm;s.querySelectorAll('[data-mm]').forEach(x=>x.setAttribute('aria-pressed',x===b));redo()});
+    const lw=s.querySelector('[data-low]');lw.onclick=()=>{mk.low=!mk.low;lw.setAttribute('aria-pressed',mk.low);redo()};
+    function bindRes(){const m=s.querySelector('#mkMore');if(m)m.onclick=()=>{mk.more=true;redo()};
+      s.querySelectorAll('#mkRes [data-mk]').forEach(b=>b.onclick=()=>{const r=S.recipes.find(x=>x.id===b.closest('[data-r]').dataset.r);if(!r)return;
+        if(b.dataset.mk==='open')showRecipe(r,()=>makeSheet());
+        else{let n=0;makeInfo(r).miss.forEach(x=>{if(!x.on&&addToList(x.line))n++});save();render();redo();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')}})}
+    bindRes()})}
+function showRecipe(r,back){
   const ing=r.ingredients.map(l=>({line:l,...parseIng(l)}));
   const miss=ing.filter(x=>!haveIt(x.name));ing.forEach(x=>x.f=recipeFod(x,r.serves));const hi=ing.filter(x=>x.f.l==='high'),md=ing.filter(x=>x.f.l==='mod');
-  sheet(r.name,`<div class="banner${PH[r.id]?' has':''}">${pic(r,true)}<div class="phb"><label class="phbtn">${PH[r.id]?'Change photo':'\u{1F4F7} Add photo'}<input type="file" accept="image/*" id="phIn" hidden></label>${PH[r.id]?'<button class="phbtn" id="phDel">Remove</button>':''}</div></div>${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
+  sheet(r.name,`${back?'<button class="back" id="rBk">‹ What can I make?</button>':''}<div class="banner${PH[r.id]?' has':''}">${pic(r,true)}<div class="phb"><label class="phbtn">${PH[r.id]?'Change photo':'\u{1F4F7} Add photo'}<input type="file" accept="image/*" id="phIn" hidden></label>${PH[r.id]?'<button class="phbtn" id="phDel">Remove</button>':''}</div></div>${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
   ${hi.length?`<div class="warn"><b>High FODMAP</b>${hi.map(x=>`<div class="sw"><b>${esc(x.name)}</b>${x.f.sw?`<span>Swap: ${esc(x.f.sw)}</span>`:''}<span class="note">${esc(x.f.n||'')}</span></div>`).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide. Check anything marked Unknown.</div>`}
   ${md.length?`<div class="watch"><b>Watch portion</b>${md.map(x=>`<div class="sw"><b>${esc(x.name)}</b><span>${esc(x.f.sw||x.f.n||'')}</span></div>`).join('')}</div>`:''}
   <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
@@ -637,6 +698,7 @@ function showRecipe(r){
     s.querySelector('#phIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('Adding photo\u2026');try{await setPhoto(r,f);render();showRecipe(r);toast('Photo saved')}catch(err){toast('Couldn\u2019t use that photo')}};
     const pd=s.querySelector('#phDel');if(pd)pd.onclick=async()=>{try{await delPhoto(r)}catch(err){}render();showRecipe(r);toast('Photo removed')};
     s.querySelector('#planR').onclick=()=>planFromRecipe(r);
+    const bk=s.querySelector('#rBk');if(bk)bk.onclick=back;
     s.querySelector('#edR').onclick=()=>editRecipe(r);
     s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
     bindDots(s);
