@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Pantry Pal">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=33">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=33">
 <style>
 /* VOICE: a warm, calm family cookbook; short paths, big targets
    IDEA: the kitchen cookbook that opens to "what's for dinner?"
@@ -280,7 +280,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='32 (Dec 7)';
+const APP_VERSION='33 (Dec 7)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
