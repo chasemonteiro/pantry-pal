@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#FBF6EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1611" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,400..700,0..100,0..1;1,9..144,400..700,0..100,0..1&family=Inter:wght@400;500;600;700&display=swap">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -19,7 +19,7 @@
 /* VOICE: a warm, calm family cookbook; short paths, big targets
    IDEA: the kitchen cookbook that opens to "what's for dinner?"
    PICTURE: the Home page itself: tonight's suggestion, use-soon items, the list
-   COLOUR and TYPE: cream paper, espresso ink, honey accent; Fraunces headings, Inter body
+   COLOUR and TYPE: cream paper, espresso ink, honey accent; Fraunces (soft) headings, card titles and italic asides; Inter body; soft card shadows
    LAYOUT: one column, 5-tab bar with a raised Home button in the middle */
 :root{color-scheme:light dark;
 --bg:light-dark(#FBF6EC,#1C1611);--card:light-dark(#FFFFFF,#2A211A);--ink:light-dark(#2B2118,#F3E9D8);
@@ -236,6 +236,17 @@ nav .home[aria-current=page] .disc{animation:hop .35s cubic-bezier(.3,1.6,.5,1)}
 .mk .ft{display:flex;align-items:center;gap:8px;padding:8px 14px 12px;flex-wrap:wrap}.mk .ft .fl{flex:1;font-size:13px;font-weight:600}
 .mk .fl.low{color:var(--t-low)}.mk .fl.hi{color:var(--t-high)}.mk .fl.mod{color:var(--brown)}
 .mk .ft button{min-height:40px}
+
+/* v29 type: Fraunces (soft) for headings, card titles and italic asides; Inter for everything you tap or scan */
+header h1,.card h2,.fh,.fans .fv,.empty b,.rc b,.sheet .hd h3,h2.hh,.sec h3,.dinner h3,.cheer b,.shelf h3,.rcard b,.mkh,.mk .tx b{font-weight:650;font-variation-settings:'SOFT' 100,'WONK' 1;letter-spacing:-.005em;font-variant-numeric:lining-nums}
+.lt b,.pday .pm{font-family:var(--serif);font-weight:560;font-variation-settings:'SOFT' 100,'WONK' 1;font-size:17px;line-height:1.25;font-variant-numeric:lining-nums}
+.dinner p:not(.tag),.lt .note{font-family:var(--serif);font-style:italic;font-variation-settings:'SOFT' 100,'WONK' 1;font-size:15.5px}
+/* v29 depth: soft shadows on cards and raised buttons; deeper in dark mode, where light shadows vanish */
+:root{--shc:light-dark(rgba(74,48,20,.07),rgba(0,0,0,.38));--shc2:light-dark(rgba(74,48,20,.05),rgba(0,0,0,.28))}
+.card,.fcat,.fsw,.ftile,.fsr,.rc,.dinner,.soon button,.lt,.peek,.cheer,.rcard,.meals button,.mk,.plan{box-shadow:inset 0 1px 0 light-dark(transparent,rgba(255,240,220,.05)),0 1px 2px var(--shc2),0 4px 14px var(--shc)}
+button.pri,button.acc,header button,.seg button,.tg button,.fbtn button,.dinner .btns button{box-shadow:0 1px 2px var(--shc2),0 2px 6px var(--shc)}
+button.pri,button.acc{box-shadow:0 1px 2px var(--shc2),0 3px 8px light-dark(rgba(180,110,20,.22),rgba(0,0,0,.4))}
+:is(button.pri,button.acc,header button,.seg button,.tg button,.fbtn button,.dinner .btns button,.lt,.rc,.rcard,.meals button,.fcat):active{box-shadow:0 1px 2px var(--shc2);transform:translateY(1px)}
 </style>
 </head>
 <body>
@@ -267,7 +278,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='28 (Dec 7)';
+const APP_VERSION='29 (Dec 7)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
