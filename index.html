@@ -34,7 +34,8 @@ html,body{margin:0;height:100%;overscroll-behavior:none}
 html{background:var(--card);touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a,input,select,textarea,label{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none}
-body{display:flex;flex-direction:column;position:fixed;inset:0;overflow:hidden;height:auto}
+body{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;overflow:hidden;height:var(--app-h,100%)}
+#saProbe{position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 header{flex:none;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 30px) max(18px,calc((100% - 720px)/2)) 6px;z-index:5;display:flex;align-items:center;gap:10px}
 header h1{font-family:var(--serif);font-size:30px;font-weight:700;line-height:1.1;margin:0;flex:1}
@@ -828,7 +829,13 @@ $('#gear').onclick=()=>{
   });
 };
 
-function fitHeight(){/* body is position:fixed;inset:0, so it always matches the real screen */}
+// iOS keeps the status-bar style from when the icon was added. Icons added with a see-through status bar
+// (content under the clock, safe-area top > 0) report a viewport that is short by the status bar, so use the
+// full screen height there. Icons added with a solid status bar (safe-area top = 0) report the right height.
+function fitHeight(){let pr=document.getElementById('saProbe');if(!pr){pr=document.createElement('div');pr.id='saProbe';document.body.appendChild(pr)}
+  const top=parseFloat(getComputedStyle(pr).paddingTop)||0;const portrait=window.matchMedia('(orientation: portrait)').matches;
+  const under=window.navigator.standalone===true&&portrait&&top>0;
+  const h=under?screen.height:window.innerHeight;document.documentElement.style.setProperty('--app-h',h+'px')}
 fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
