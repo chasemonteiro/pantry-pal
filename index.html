@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pantry Pal</title>
-<meta name="theme-color" content="#1f5135">
+<meta name="theme-color" content="#1f5135" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101512" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,12 +26,14 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
+html{background:var(--card)}
+body{display:flex;flex-direction:column;position:relative;overflow:hidden;height:var(--app-h,100%)}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
-header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header{flex:none;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;z-index:5;display:flex;align-items:center;gap:10px}
 header h1{font-size:28px;line-height:1.05;margin:0;flex:1;letter-spacing:-.01em}
 header button{background:rgba(255,255,255,.14);color:#fff}
-main{padding:12px 14px calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px max(14px,calc((100% - 720px)/2)) 28px}
+nav{flex:none;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
 nav button{background:none;border-radius:0;flex-direction:column;gap:2px;font-size:12px;color:var(--mute);padding:8px 0 6px;min-height:56px}
 nav button svg{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--brand)}
@@ -78,14 +81,14 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .warn{background:light-dark(#fdf1ef,#3a1d19);border:1px solid light-dark(#f3c7bf,#6b2b22);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
 .ok{background:light-dark(#eef7f0,#183222);border:1px solid light-dark(#c6e3cf,#2d5a3c);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
 ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
-.sheet .hd{display:flex;align-items:center;gap:8px;position:sticky;top:-8px;background:var(--bg);padding:10px 0;z-index:1}
+.sheet-bg{position:absolute;inset:0;padding-top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.4);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:100%;overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+.sheet .hd{display:flex;align-items:center;gap:8px;position:sticky;top:-8px;padding-top:12px!important;background:var(--bg);padding:10px 0;z-index:1}
 .sheet .hd h3{flex:1;margin:0;font-size:20px}
 @keyframes up{from{transform:translateY(60px)}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:#17211a;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;z-index:30;max-width:92vw;font-size:15px}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:#17211a;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;z-index:30;max-width:92vw;font-size:15px}
 .toast button{background:none;color:#9fe0b2;font-weight:700}
 .hidden{display:none!important}
 </style>
@@ -113,7 +116,8 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false});
+const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
+const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 load();
@@ -140,7 +144,11 @@ function parseIng(line){
   return{qty,name:cleanName(name)};
 }
 function cleanName(s){return String(s).replace(/\(.*?\)/g,'').split(',')[0].replace(/\b(chopped|diced|sliced|minced|fresh|freshly|grated|finely|roughly|to taste|optional)\b/gi,'').replace(/\s+/g,' ').trim()}
+const STOP=new Set(['and','or','to','taste','of','for','the','a','some','optional','pinch','dash']);
+function isStaple(name){const st=String(S.staples??DEFAULT_STAPLES).split(',').map(x=>norm(x)).filter(Boolean);const n=norm(cleanName(name));if(!n)return false;if(st.includes(n))return true;
+  const words=n.split(/[^a-z]+/).filter(w=>w&&!STOP.has(w));const sw=new Set(st.flatMap(x=>x.split(/[^a-z]+/)));return words.length>0&&words.every(w=>sw.has(w)||sw.has(w.replace(/s$/,'')))&&st.some(x=>n.includes(x))}
 function haveIt(name){
+  if(isStaple(name))return{name:'Always on hand',loc:'staple',staple:true};
   const n=norm(cleanName(name));
   const st=w=>w.replace(/(es|s)$/,'');const W=x=>norm(x).split(/[^a-z]+/).filter(w=>w.length>1).map(st);
   const nw=W(n);if(!nw.length)return null;
@@ -191,7 +199,7 @@ function shell(inputId,head,body){if(!document.getElementById(inputId)){$('#view
 // ---------- tabs ----------
 let tab=(location.hash||'').slice(1);if(!['list','kitchen','recipes','fodmap'].includes(tab))tab='list';
 let locF='All',q='',fq='';
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();window.scrollTo(0,0)});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();$('#view').scrollTop=0});
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#ttl').textContent={list:'Grocery list',kitchen:'Kitchen',recipes:'Recipes',fodmap:'FODMAP guide'}[tab];
@@ -276,7 +284,7 @@ function showRecipe(r){
   const miss=ing.filter(x=>!haveIt(x.name));const hi=ing.filter(x=>fodOf(x.name).l==='high');
   sheet(r.name,`${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
   ${hi.length?`<div class="warn"><b>High FODMAP for her</b>${hi.map(x=>`<div style="margin-top:6px"><b>${esc(x.name)}</b>${fodOf(x.name).n?`: ${esc(fodOf(x.name).n)}`:''}</div>`).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide. Check anything marked Unknown.</div>`}
-  <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`:'<span style="color:var(--acc)">Not in your kitchen</span>'}</div></div>${dot(x.name)}</div>`}).join('')}</div>
+  <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--acc)">Not in your kitchen</span>'}</div></div>${dot(x.name)}</div>`}).join('')}</div>
   ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
   <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}</div>
   <div class="bar"><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
@@ -321,10 +329,13 @@ new MutationObserver(()=>bindDots($('#view'))).observe($('#view'),{childList:tru
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
   sheet('Settings',`<p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there.</p>
+  <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
+  <p class="note">Separate items with commas.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
   <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button>
   ${S.sample?`<div class="card" style="padding:12px 14px;margin-top:14px"><b>Sample data</b><p class="note">The starting items and two recipes are examples.</p><button class="acc" id="clr" style="width:100%">Clear samples and start fresh</button></div>`:''}`,s=>{
     const bk=s.querySelector('#bk');
+    s.querySelector('#stF').onsubmit=e=>{e.preventDefault();S.staples=s.querySelector('#stI').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean).join(', ');save();closeSheet();render();toast('Staples saved')};
     s.querySelector('#cp').onclick=async()=>{const t=JSON.stringify(S);bk.value=t;bk.classList.remove('hidden');try{await navigator.clipboard.writeText(t);toast('Backup copied')}catch(e){bk.select();toast('Select the text and copy it')}};
     s.querySelector('#im').onclick=()=>{bk.value='';bk.classList.remove('hidden');s.querySelector('#doIm').classList.remove('hidden');bk.focus()};
     s.querySelector('#doIm').onclick=()=>{try{const d=JSON.parse(bk.value);if(!Array.isArray(d.list)||!Array.isArray(d.inv))throw 0;snap();S=Object.assign(fresh(),d);save();closeSheet();render();toast('Backup loaded',true)}catch(e){toast('That does not look like a backup')}};
@@ -332,6 +343,8 @@ $('#gear').onclick=()=>{
   });
 };
 
+function fitHeight(){const sa=window.navigator.standalone===true;const h=Math.max(window.innerHeight,document.documentElement.clientHeight,sa&&window.matchMedia('(orientation: portrait)').matches?screen.height:0);document.documentElement.style.setProperty('--app-h',h+'px')}
+fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
