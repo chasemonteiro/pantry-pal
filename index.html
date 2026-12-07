@@ -229,7 +229,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='20 (Dec 6)';
+const APP_VERSION='21 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -547,7 +547,7 @@ function mealTiles(sel){return`<div class="meals" role="group" aria-label="Meals
 function vRecipes(){
   shell('rq',`<div class="add"><input id="rq" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes"><button class="pri" id="rAdd">New</button></div>`,recBody());
   $('#res').classList.toggle('stag',animIn);const r=$('#rq');if(document.activeElement!==r)r.value=rq;r.oninput=()=>{rq=r.value;render()};
-  $('#rAdd').onclick=()=>editRecipe(null);
+  $('#rAdd').onclick=()=>newRecipe();
   const V=$('#res');
   V.querySelectorAll('[data-meal]').forEach(b=>b.onclick=()=>{const m=b.dataset.meal;rv=rv&&rv.meal===m?{...rv,meal:null}:{...(rv||{}),meal:m};openGrid()});
   V.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const k=b.dataset.all;rv=MEALS.includes(k)?{meal:k}:{[k]:true};openGrid()});
@@ -586,7 +586,7 @@ function showRecipe(r){
   <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
   ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
   <button id="planR" style="width:100%;margin-top:8px">Add to this week’s plan</button>
-  <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}</div>
+  <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}${srcLink(r)}</div>
   <div class="bar"><button id="favR" class="favb" aria-pressed="${!!r.fav}">${r.fav?'\u2665 Favorite':'\u2661 Favorite'}</button><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
     const am=s.querySelector('#addMiss');if(am)am.onclick=()=>{let n=0;miss.forEach(x=>{if(addToList(x.line))n++});save();closeSheet();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
     s.querySelector('#favR').onclick=e=>{r.fav=!r.fav;save();const b=e.currentTarget;b.setAttribute('aria-pressed',r.fav);b.textContent=(r.fav?'\u2665':'\u2661')+' Favorite';render();toast(r.fav?'Saved to favorites':'Removed from favorites')};
@@ -598,13 +598,93 @@ function showRecipe(r){
     bindDots(s);
   });
 }
-function editRecipe(r){
-  const n=!r;r=r||{name:'',serves:'',meal:'',ingredients:[],steps:[],notes:''};
-  sheet(n?'New recipe':'Edit recipe',`<form id="rf"><label for="rn">Name</label><input id="rn" value="${esc(r.name)}" required><label for="rs">Serves</label><input id="rs" value="${esc(r.serves)}" inputmode="numeric"><label for="rm">Meal</label><select id="rm"><option value="">None</option>${MEALS.map(m=>`<option${r.meal===m?' selected':''}>${m}</option>`).join('')}</select><label class="pchk"><input type="checkbox" id="rp"${r.prep?' checked':''}> Good for meal prep</label><label for="ri">Ingredients, one per line</label><textarea id="ri" placeholder="2 chicken breasts&#10;1 cup rice&#10;1 lemon">${esc(r.ingredients.join('\n'))}</textarea><label for="rt">Steps, one per line</label><textarea id="rt">${esc(r.steps.join('\n'))}</textarea><label for="rno">Notes</label><input id="rno" value="${esc(r.notes)}"><div class="bar"><button class="pri">Save recipe</button></div></form>`,s=>{
-    s.querySelector('#rf').onsubmit=e=>{e.preventDefault();const lines=id=>s.querySelector(id).value.split('\n').map(x=>x.replace(/^\s*(\d+[.)]|[-*•])\s*/,'').trim()).filter(Boolean);
+function editRecipe(r,imp){
+  const n=!r||!!imp;r=r||{name:'',serves:'',meal:'',ingredients:[],steps:[],notes:''};
+  sheet(imp?'Check the recipe':n?'New recipe':'Edit recipe',`${imp?`<p style="margin:2px 2px 8px">Here’s what came in${imp.site?` from <b>${esc(imp.site)}</b>`:''}. Fix anything that looks off, then save.</p>${imp.image?`<label class="pchk"><input type="checkbox" id="rimg" checked><img src="${esc(imp.image)}" alt="" referrerpolicy="no-referrer" style="width:64px;height:48px;object-fit:cover;border-radius:8px" onerror="this.remove()"> Use this photo</label>`:''}<div id="rfc" aria-live="polite"></div>`:''}<form id="rf"><label for="rn">Name</label><input id="rn" value="${esc(r.name)}" required><label for="rs">Serves</label><input id="rs" value="${esc(r.serves)}" inputmode="numeric"><label for="rm">Meal</label><select id="rm"><option value="">None</option>${MEALS.map(m=>`<option${r.meal===m?' selected':''}>${m}</option>`).join('')}</select><label class="pchk"><input type="checkbox" id="rp"${r.prep?' checked':''}> Good for meal prep</label><label for="ri">Ingredients, one per line</label><textarea id="ri" placeholder="2 chicken breasts&#10;1 cup rice&#10;1 lemon">${esc(r.ingredients.join('\n'))}</textarea><label for="rt">Steps, one per line</label><textarea id="rt">${esc(r.steps.join('\n'))}</textarea><label for="rno">Notes</label><input id="rno" value="${esc(r.notes)}"><div class="bar"><button class="pri">Save recipe</button></div></form>`,s=>{
+    const lines=id=>s.querySelector(id).value.split('\n').map(x=>x.replace(/^\s*(\d+[.)](?=\s)|[-*•▢□])\s*/,'').trim()).filter(Boolean);
+    if(imp){const fc=s.querySelector('#rfc'),upd=()=>{fc.innerHTML=importCheck(lines('#ri'),s.querySelector('#rs').value)};upd();let tm;s.querySelector('#ri').oninput=s.querySelector('#rs').oninput=()=>{clearTimeout(tm);tm=setTimeout(upd,400)}}
+    s.querySelector('#rf').onsubmit=e=>{e.preventDefault();
       Object.assign(r,{name:s.querySelector('#rn').value.trim(),serves:s.querySelector('#rs').value.trim(),meal:s.querySelector('#rm').value,prep:s.querySelector('#rp').checked,ingredients:lines('#ri'),steps:lines('#rt'),notes:s.querySelector('#rno').value.trim()});
-      if(!r.name)return;if(n){r.id=uid();S.recipes.push(r)}save();render();showRecipe(r)};
+      if(!r.name)return;if(n){r.id=uid();S.recipes.push(r)}save();render();showRecipe(r);
+      if(imp){const ci=s.querySelector('#rimg');if(ci&&ci.checked)importPhoto(r,imp.image);toast('Recipe saved')}};
   });
+}
+
+// ---------- import a recipe from a link (v21) ----------
+// Paste a recipe link: the pp-import-recipe server function (Supabase) reads the page's schema.org Recipe data,
+// then the person checks it in the recipe form (with a FODMAP check) before anything is saved.
+// Some big sites refuse servers. For those, a Safari Share-sheet shortcut copies the recipe from the page
+// they're looking at ("PANTRYPAL {...}" on the clipboard), which this sheet also accepts.
+const srcLink=r=>{if(!/^https?:\/\//i.test(r.src||''))return'';let h='';try{h=new URL(r.src).hostname.replace(/^www\./,'')}catch(e){return''}return`<p class="note">From <a href="${esc(r.src)}" target="_blank" rel="noopener noreferrer">${esc(h)}</a></p>`};
+const IMPORT_FN='https://qztykajgjdrktjsekfgm.supabase.co/functions/v1/pp-import-recipe';
+const SHORTCUT_JS=`var r=null;function f(n,d){if(!n||typeof n!='object'||d>8)return null;if(Array.isArray(n)){for(var i=0;i<n.length;i++){var x=f(n[i],d+1);if(x)return x}return null}if(/(^|,)recipe(,|$)/i.test([].concat(n['@type']||[]).join(',')))return n;var k=['@graph','mainEntity','mainEntityOfPage'];for(var j=0;j<k.length;j++){var y=f(n[k[j]],d+1);if(y)return y}return null}document.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){if(!r){try{r=f(JSON.parse(s.textContent),0)}catch(e){}}});var m=document.querySelector('meta[property="og:image"]');completion('PANTRYPAL '+JSON.stringify({u:location.href,t:document.title,i:m?m.content:'',r:r}));`;
+function txt(s){if(s==null)return'';const d=new DOMParser().parseFromString('<body>'+String(s).replace(/<br\s*\/?>/gi,'\n'),'text/html');return(d.body.textContent||'').replace(/[ \t ]+/g,' ').replace(/\s*\n\s*/g,'\n').trim()}
+const txt1=s=>txt(txt(s)).replace(/\s*\n\s*/g,' ');
+// schema.org Recipe object -> the shape the server returns (used for the Safari shortcut path)
+function ldRecipe(r,u,img,title){
+  if(!r)return{found:false,name:txt1(title),image:img||'',src:u};
+  const steps=[];const walk=(x,d)=>{if(x==null||d>6)return;if(typeof x==='string'){txt(x).split(/\n+/).forEach(s=>{s=s.trim();if(s)steps.push(s)});return}
+    if(Array.isArray(x)){x.forEach(y=>walk(y,d+1));return}if(typeof x==='object'){if(/HowToSection/i.test(x['@type']||'')||(x.itemListElement&&!x.text)){if(x.name)steps.push(txt1(x.name).replace(/:?$/,':'));walk(x.itemListElement,d+1);return}const s=txt1(x.text||x.name||'');if(s)steps.push(s)}};
+  walk(r.recipeInstructions,0);
+  const pic=x=>!x?'':typeof x==='string'?x:Array.isArray(x)?pic(x[x.length-1]):String(x.url||x.contentUrl||'');
+  const mins=iso=>{const m=String(iso||'').match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i);return m?(+(m[1]||0))*1440+(+(m[2]||0))*60+(+(m[3]||0)):0};
+  const sv=[].concat(r.recipeYield??r.yield??[]).map(txt1).map(v=>(v.match(/\d+/)||[''])[0]).find(Boolean)||'';
+  const t=[].concat(r.recipeCategory||[],r.keywords||[],r.name||[]).map(txt1).join(' ').toLowerCase();
+  const meal=/breakfast|brunch|pancake|waffle|oatmeal|granola|omelet|frittata/.test(t)?'Breakfast':/dessert|cookie|cake|brownie|pie\b|tart|pudding|ice cream/.test(t)?'Dessert':/snack|appetizer|dip\b|bites/.test(t)?'Snack':/lunch|sandwich|salad|wrap\b/.test(t)?'Lunch':/dinner|main|entree|entrée|supper/.test(t)?'Dinner':'';
+  let image=pic(r.image)||img||'';try{image=image?new URL(image,u).href:''}catch(e){image=''}
+  return{found:true,name:txt1(r.name||title),serves:sv,ingredients:[].concat(r.recipeIngredient||r.ingredients||[]).map(txt1).filter(Boolean).slice(0,80),steps:steps.slice(0,60),image,time:mins(r.totalTime)||mins(r.prepTime)+mins(r.cookTime),meal,src:u};
+}
+async function fetchRecipe(text){
+  text=String(text||'').trim();
+  if(text.startsWith('PANTRYPAL ')){const p=JSON.parse(text.slice(10));return ldRecipe(p.r,p.u,p.i,p.t)}
+  const m=text.match(/https?:\/\/[^\s<>"]+/i);if(!m)throw new Error('That doesn’t look like a web link. Copy the link from the recipe page and paste it here.');
+  // text/plain keeps this a "simple" request (no CORS preflight)
+  const res=await fetch(IMPORT_FN,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({url:m[0]})});
+  const j=await res.json().catch(()=>({ok:false}));
+  if(!j.ok){const e=new Error(j.error||'Couldn’t read that page.');e.blocked=/said no/.test(j.error||'');throw e}
+  return j.recipe;
+}
+function newRecipe(){
+  sheet('New recipe',`<p style="margin:2px 2px 10px">Paste a link to a recipe from any website. Pantry Pal brings in the ingredients and steps and checks them for FODMAPs. You can look it over before saving.</p>
+  <label for="il">Recipe link</label><div class="add" style="padding:0;margin:0 0 10px"><input id="il" type="url" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off"><button type="button" id="ilP">Paste</button></div>
+  <button class="pri" id="ilGo" style="width:100%">Get recipe</button>
+  <p class="note" id="ilMsg" role="status" aria-live="polite"></p>
+  <button id="ilType" style="width:100%;margin-top:6px">Type a recipe in yourself</button>
+  <details class="card browse" id="ilHelp" style="margin-top:14px"><summary>Save recipes straight from Safari</summary><div style="padding:0 14px 12px">
+  <p style="margin-top:0">Some big sites (Allrecipes, Serious Eats and others) won’t let apps read their pages. A one-time Shortcut lets you save from the page you’re looking at instead, using Safari’s Share button.</p>
+  <ol class="steps" style="padding-left:20px"><li>Open the <b>Shortcuts</b> app and tap <b>+</b>. Name it <b>Save to Pantry Pal</b>.</li><li>Tap the <b>ⓘ</b> button and turn on <b>Show in Share Sheet</b>. Under “Receives”, choose only <b>Safari web pages</b>.</li><li>Add the action <b>Run JavaScript on Web Page</b>. Delete the sample code, tap <b>Copy the code</b> below, and paste it in.</li><li>Add <b>Copy to Clipboard</b>, then <b>Show Notification</b> with the text “Recipe copied. Open Pantry Pal and tap Paste.”</li></ol>
+  <button id="ilCode" style="width:100%">Copy the code</button>
+  <p class="note">Then on any recipe in Safari: Share › Save to Pantry Pal. Come back here, tap <b>Paste</b>, then <b>Get recipe</b>.</p></div></details>`,s=>{
+    const il=s.querySelector('#il'),msg=s.querySelector('#ilMsg'),go=s.querySelector('#ilGo');
+    s.querySelector('#ilType').onclick=()=>editRecipe(null);
+    s.querySelector('#ilP').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){il.value=t.trim();if(/^PANTRYPAL |^https?:\/\//i.test(il.value))go.click()}}catch(e){msg.textContent='Couldn’t read the clipboard. Press and hold in the box, then tap Paste.';il.focus()}};
+    s.querySelector('#ilCode').onclick=async()=>{try{await navigator.clipboard.writeText(SHORTCUT_JS);toast('Code copied')}catch(e){toast('Couldn’t copy. Try again.')}};
+    il.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go.click()}};
+    go.onclick=async()=>{if(go.disabled)return;if(!il.value.trim()){msg.textContent='Paste a recipe link first.';il.focus();return}
+      go.disabled=true;go.textContent='Reading the recipe…';msg.textContent='';
+      try{const rec=await fetchRecipe(il.value);
+        if(!rec.found||!rec.ingredients||!rec.ingredients.length){msg.textContent='That page doesn’t list its recipe in a way Pantry Pal can read. You can type it in yourself, or try the Safari shortcut below.';s.querySelector('#ilHelp').open=true;return}
+        reviewImport(rec)}
+      catch(e){msg.textContent=e.blocked?'This website doesn’t let apps read its recipes. Use the Safari shortcut below, or type it in yourself.':e instanceof SyntaxError?'That copied recipe looks incomplete. Try Save to Pantry Pal again.':(e.message||'Couldn’t read that page.');if(e.blocked)s.querySelector('#ilHelp').open=true;if(e instanceof TypeError)msg.textContent='No connection. Check your internet and try again.'}
+      finally{go.disabled=false;go.textContent='Get recipe'}};
+  });
+}
+function reviewImport(rec){
+  const r={name:rec.name||'',serves:rec.serves||'',meal:MEALS.includes(rec.meal)?rec.meal:'',ingredients:rec.ingredients||[],steps:rec.steps||[],notes:rec.time?`About ${rec.time>=60?Math.floor(rec.time/60)+' hr'+(rec.time%60?' '+rec.time%60+' min':''):rec.time+' min'} total.`:'',src:rec.src||''};
+  editRecipe(r,{image:rec.image||'',site:(()=>{try{return new URL(rec.src).hostname.replace(/^www\./,'')}catch(e){return''}})()});
+}
+// FODMAP check of the ingredient box while reviewing an import
+function importCheck(lines,serves){
+  const ing=lines.map(l=>({line:l,...parseIng(l)}));ing.forEach(x=>x.f=recipeFod(x,serves));
+  const hi=ing.filter(x=>x.f.l==='high'),md=ing.filter(x=>x.f.l==='mod'),un=ing.filter(x=>x.f.l==='unk'&&!isStaple(x.name));
+  const row=x=>`<div class="sw"><span style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(x.line)}</b><span class="dot ${x.f.l}">${LV[x.f.l]}</span></span>${x.f.sw?`<span>Swap: ${esc(x.f.sw)}</span>`:''}</div>`;
+  return(hi.length?`<div class="warn"><b>${hi.length} high FODMAP</b>${hi.map(row).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide.</div>`)
+   +(md.length?`<div class="watch"><b>Watch portion</b>${md.map(row).join('')}</div>`:'')
+   +(un.length?`<p class="note">${un.length} ingredient${un.length>1?'s aren’t':' isn’t'} in the guide: ${esc(un.map(x=>x.name).join(', '))}.</p>`:'');
+}
+async function importPhoto(r,url){
+  try{const res=await fetch(IMPORT_FN+'?img='+encodeURIComponent(url));if(!res.ok||!/^image\//.test(res.headers.get('content-type')||''))throw 0;
+    await setPhoto(r,await res.blob());render();if($('#sheet .sheet'))showRecipe(r)}catch(e){toast('Saved. The photo couldn’t be brought in.')}
 }
 
 // ---------- FODMAP ----------
