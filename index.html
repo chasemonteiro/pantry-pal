@@ -38,7 +38,7 @@ body{display:flex;flex-direction:column;position:relative;overflow:hidden}
 /* Fit the screen. Browser tab: what is visible. Home Screen app: the full screen. iOS 26 opens some
    Home Screen apps one status bar short; 100vh plus the min-height rule lets it grow to the bottom edge. */
 html,body{height:100%;height:100dvh}
-@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}body{height:100%}}
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}body{height:100%}}
 #saProbe{position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 header{flex:none;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 30px) max(18px,calc((100% - 720px)/2)) 6px;z-index:5;display:flex;align-items:center;gap:10px}
@@ -280,7 +280,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='33 (Dec 7)';
+const APP_VERSION='34 (Dec 7)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1175,7 +1175,10 @@ $('#gear').onclick=()=>{
 // full screen height there. Icons added with a solid status bar (safe-area top = 0) report the right height.
 function fitHeight(){let pr=document.getElementById('saProbe');if(!pr){pr=document.createElement('div');pr.id='saProbe';document.body.appendChild(pr)}
   window.__fit={sa:window.navigator.standalone===true,top:parseFloat(getComputedStyle(pr).paddingTop)||0,ih:window.innerHeight,sh:screen.height,bh:Math.round(document.body.getBoundingClientRect().height)}}
-fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
+// Safety net: with a solid status bar (safe-area top 0) the app must never be taller than what is visible.
+function clampH(){fitHeight();const f=window.__fit||{};const b=document.body;b.style.height='';
+  if(f.top===0&&b.getBoundingClientRect().height>window.innerHeight+1)b.style.height=window.innerHeight+'px'}
+clampH();setTimeout(clampH,1200);window.addEventListener('resize',clampH);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
