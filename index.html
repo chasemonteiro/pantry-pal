@@ -235,7 +235,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='26 (Dec 7)';
+const APP_VERSION='27 (Dec 7)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
