@@ -217,6 +217,11 @@ const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boilin
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
 let onSave=null;// household sharing hooks in here (v15)
+// names (v15): each phone's person is S.members[DEV]; shared so the other phone knows who did what
+const DEV=(()=>{let d='';try{d=localStorage.getItem('pantrypal.dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('pantrypal.dev',d)}}catch(e){d='x'}return d})();
+const meName=()=>(S&&S.members&&S.members[DEV])||'';
+const otherNames=()=>Object.entries(S.members||{}).filter(([d,n])=>d!==DEV&&n&&n!==meName()).map(([,n])=>n);
+function setMyName(n){n=String(n||'').trim().slice(0,30);S.members=S.members||{};if(n)S.members[DEV]=n;else delete S.members[DEV];save()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(onSave)onSave()}
 load();
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -326,7 +331,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.ta
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('#ttl').textContent={home:`What's for ${mealNow()==='Breakfast'?'breakfast':mealNow()==='Lunch'?'lunch':'dinner'}?`,list:'Grocery list',kitchen:'Kitchen',recipes:'Recipes',fodmap:'FODMAP guide'}[tab];
-  const eb=$('#eyebrow');eb.hidden=tab!=='home';const hr=new Date().getHours();eb.innerHTML=(hr>=6&&hr<18?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>')+esc(partOfDay());
+  const eb=$('#eyebrow');eb.hidden=tab!=='home';const hr=new Date().getHours();eb.innerHTML=(hr>=6&&hr<18?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>')+(meName()?'Hi '+esc(meName())+' \u00b7 ':'')+esc(partOfDay());
   ({home:vHome,list:vList,kitchen:vKitchen,recipes:vRecipes,fodmap:vFod})[tab]();
 }
 
@@ -385,14 +390,14 @@ function vHome(){
 // ---------- LIST ----------
 function vList(){
   const open=S.list.filter(i=>!i.done),done=S.list.filter(i=>i.done);
-  const row=i=>`<div class="row tap ${i.done?'done':''} ${i.id===justDone?'pop':''}" data-id="${i.id}"><button class="chk" data-act="tog" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.name)}"></button><div class="main"><div class="nm">${esc(i.name)}</div>${i.qty?`<div class="sub">${esc(i.qty)}</div>`:''}</div>${dot(i.name)}<button class="ed" data-act="edit" aria-label="Edit ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`;
+  const row=i=>`<div class="row tap ${i.done?'done':''} ${i.id===justDone?'pop':''}" data-id="${i.id}"><button class="chk" data-act="tog" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.name)}"></button><div class="main"><div class="nm">${esc(i.name)}</div>${(()=>{const w=i.done?(i.doneBy&&i.doneBy!==meName()?'Got by '+i.doneBy:''):(i.by&&i.by!==meName()?'From '+i.by:'');const t=[i.qty,w].filter(Boolean).join(' \u00b7 ');return t?`<div class="sub">${esc(t)}</div>`:''})()}</div>${dot(i.name)}<button class="ed" data-act="edit" aria-label="Edit ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`;
   $('#view').innerHTML=`
   <form class="add" id="addF"><input id="addI" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done" aria-label="New list item"><button class="pri" aria-label="Add">Add</button></form>
   ${S.sample?`<p class="note">Sample items are loaded so you can try things out. Clear them in Settings (gear, top right).</p>`:''}
   ${open.length?`<div class="card">${open.map(row).join('')}</div>`:(S.list.length?`<div class="cheer">${ART.cheer}<div><b>All checked off</b><span class="note" style="margin:0">Tap Put away when you're home.</span></div></div>`:emptyState('basket','Nothing on the list','Add items above, or add a recipe\u2019s missing ingredients.'))}
   ${done.length?`<div class="bar"><button class="pri" id="putAway">Put away ${done.length}</button><button id="clrDone">Clear checked</button></div><div class="card"><h2>In the cart</h2>${done.map(row).join('')}</div>`:''}`;
   $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;addToList(v);save();render();$('#addI').focus()};
-  const tog=i=>{i.done=!i.done;justDone=i.done?i.id:null;save();render();justDone=null;if(i.done&&!S.list.some(x=>!x.done))toast('List complete. Nice work!')};
+  const tog=i=>{i.done=!i.done;if(i.done&&meName())i.doneBy=meName();else delete i.doneBy;justDone=i.done?i.id:null;save();render();justDone=null;if(i.done&&!S.list.some(x=>!x.done))toast('List complete. Nice work!')};
   bindRows(S.list,{tog,edit:editListItem});
   $('#view').querySelectorAll('.row.tap').forEach(r=>{const it=S.list.find(x=>x.id===r.dataset.id);let t=null,held=false;
     r.onclick=e=>{if(held){held=false;return}if(e.target.closest('button'))return;tog(it)};
@@ -401,7 +406,7 @@ function vList(){
   if(done.length){$('#putAway').onclick=putAway;$('#clrDone').onclick=()=>{snap();S.list=S.list.filter(i=>!i.done);save();render();toast('Checked items cleared',true)}}
 }
 function addToList(line,qtyOverride){const p=parseIng(line);const name=p.name?p.name.charAt(0).toUpperCase()+p.name.slice(1):line;
-  const ex=S.list.find(i=>!i.done&&norm(i.name)===norm(name));if(ex)return false;S.list.push({id:uid(),name,qty:qtyOverride??p.qty,done:false});return true}
+  const ex=S.list.find(i=>!i.done&&norm(i.name)===norm(name));if(ex)return false;S.list.push({id:uid(),name,qty:qtyOverride??p.qty,done:false,...(meName()?{by:meName()}:{})});return true}
 function bindRows(arr,acts){$('#view').querySelectorAll('[data-act]').forEach(el=>el.onclick=e=>{const id=el.closest('[data-id]').dataset.id;const it=arr.find(x=>x.id===id);it&&acts[el.dataset.act]&&acts[el.dataset.act](it,e)})}
 function editListItem(it){
   sheet('Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}"><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}" placeholder="e.g. 2, 1 bag, 500 g"><div class="bar"><button class="pri">Save</button><button type="button" class="acc" id="del">Delete</button></div></form>`,s=>{
@@ -586,6 +591,7 @@ function syDocs(){const m={};
   [['list',S.list],['inv',S.inv],['recipe',S.recipes]].forEach(([c,a])=>(a||[]).forEach(x=>{if(x&&x.id)m[c+'/'+x.id]={coll:c,id:x.id,data:x}}));
   Object.keys(S.fod||{}).forEach(k=>m['fod/'+k]={coll:'fod',id:k,data:{l:S.fod[k]}});
   m['cfg/staples']={coll:'cfg',id:'staples',data:{v:S.staples??DEFAULT_STAPLES}};
+  Object.entries(S.members||{}).forEach(([d,n])=>m['cfg/m:'+d]={coll:'cfg',id:'m:'+d,data:{v:n}});
   m['cfg/starterSeen']={coll:'cfg',id:'starterSeen',data:{v:[...new Set(S.starterSeen||[])].sort()}};
   return m}
 const splitKey=k=>{const i=k.indexOf('/');return[k.slice(0,i),k.slice(i+1)]};
@@ -622,21 +628,23 @@ async function syPull(){for(let g=0;g<40;g++){
 
 let syRender=false;
 // apply records from the household; fromPush = copies that won over our own change (don't move the cursor)
-async function syApply(rows,fromPush){let ch=false;const pics=[];SY.ph=SY.ph||{};
+async function syApply(rows,fromPush){let ch=false;const pics=[],added=[];SY.ph=SY.ph||{};
   for(const r of rows){if(!fromPush&&r.rev>(SY.cur||0))SY.cur=r.rev;
     const k=r.coll+'/'+r.id,o=SY.out[k];if(o&&o.t>r.t)continue;if(o)delete SY.out[k];
     if(r.coll==='photo'){if(r.del){if(PH[r.id]){try{await delPhoto({id:r.id},true)}catch(e){}ch=true}delete SY.ph[r.id]}else if(SY.ph[r.id]!==r.t)pics.push(r);continue}
     const j=r.del?null:cj(r.data);if(SY.sh[k]===j||(r.del&&!(k in SY.sh)&&!syHas(r.coll,r.id)))continue;
     if(r.del)delete SY.sh[k];else SY.sh[k]=j;ch=true;
     if(r.coll==='list'||r.coll==='inv'||r.coll==='recipe'){const a=r.coll==='list'?S.list:r.coll==='inv'?S.inv:S.recipes;const i=a.findIndex(x=>x.id===r.id);
-      if(r.del){if(i>=0)a.splice(i,1)}else if(i>=0){const x=a[i];Object.keys(x).forEach(y=>delete x[y]);Object.assign(x,r.data)}else a.push(r.data)}
+      if(r.del){if(i>=0)a.splice(i,1)}else if(i>=0){const x=a[i];Object.keys(x).forEach(y=>delete x[y]);Object.assign(x,r.data)}else{a.push(r.data);if(r.coll==='list'&&r.data.by&&r.data.by!==meName()&&!r.data.done)added.push(r.data)}}
     else if(r.coll==='fod'){S.fod=S.fod||{};if(r.del)delete S.fod[r.id];else S.fod[r.id]=r.data.l}
+    else if(r.id.startsWith('m:')){S.members=S.members||{};if(r.del)delete S.members[r.id.slice(2)];else S.members[r.id.slice(2)]=r.data.v}
     else if(r.id==='staples'&&!r.del)S.staples=r.data.v;
     else if(r.id==='starterSeen'&&!r.del)S.starterSeen=[...new Set([...(S.starterSeen||[]),...(r.data.v||[])])]}
   if(syDedupe())ch=true;
   if(ch){undoSnap=null;save();syRedraw()}
+  if(added.length){const who=[...new Set(added.map(x=>x.by))].join(' and ');toast(`${who} added ${added.length===1?added[0].name:added.length+' items'} to the list`)}
   for(const r of pics){try{const p=await rpc('pp_photo',{p_code:SY.code,p_id:r.id});if(p&&p[0]&&p[0].jpg){const b=fromB64(p[0].jpg);await phTx('readwrite',st=>st.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b);syRedraw()}SY.ph[r.id]=r.t}catch(e){}}}
-const syHas=(c,id)=>c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
+const syHas=(c,id)=>c==='cfg'?!!(id.startsWith('m:')&&S.members&&S.members[id.slice(2)]):c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
 // the same starter recipe added on two phones: keep one copy (the lower id, so both phones agree)
 function syDedupe(){const by={};let n=0;
   for(const r of S.recipes.slice()){if(!r.sid)continue;const o=by[r.sid];if(!o){by[r.sid]=r;continue}
@@ -648,7 +656,7 @@ async function movePhoto(from,to){try{const b=await phTx('readonly',st=>st.get(f
 function toB64(b){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]);f.onerror=()=>no(f.error);f.readAsDataURL(b)})}
 function fromB64(s){const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})}
 // redraw after changes from the other phone, but never while someone is typing in the page
-function syRedraw(){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#view').contains(a)){syRender=true;return}render()}
+function syRedraw(){const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#view').contains(a);if(typing&&a.value){syRender=true;return}render();if(typing&&a.id){const n=document.getElementById(a.id);if(n&&n!==document.activeElement)n.focus({preventScroll:true})}}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(syRender){syRender=false;syRedraw()}},150));
 
 // ---------- start sharing / join ----------
@@ -663,9 +671,9 @@ async function joinHousehold(raw){const code=fmtCode(raw);if(code.replace(/-/g,'
   try{localStorage.setItem(KEY+'.beforeSharing',JSON.stringify(S))}catch(e){}
   // read everything the household already has
   const rows=[];let cur=0;for(let g=0;g<40;g++){const r=await rpc('pp_pull',{p_code:code,p_since:cur,p_limit:300});rows.push(...r);if(r.length)cur=r[r.length-1].rev;if(r.length<300)break}
-  const R={list:[],inv:[],recipe:[],fod:{},staples:null,seen:[]},sh={},rph={};
+  const R={list:[],inv:[],recipe:[],fod:{},staples:null,seen:[],members:{}},sh={},rph={};
   for(const r of rows){if(r.del)continue;const k=r.coll+'/'+r.id;if(r.coll==='photo'){rph[r.id]=1;continue}sh[k]=cj(r.data);
-    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[]}
+    if(r.coll in R&&Array.isArray(R[r.coll]))R[r.coll].push(r.data);else if(r.coll==='fod')R.fod[r.id]=r.data.l;else if(r.id==='staples')R.staples=r.data.v;else if(r.id==='starterSeen')R.seen=r.data.v||[];else if(r.id.startsWith('m:'))R.members[r.id.slice(2)]=r.data.v}
   // merge this phone's things in, skipping duplicates and untouched sample data
   const sm=!!S.sample,isS=(arr,n)=>sm&&arr.includes(n);
   const rl=new Set(R.list.map(x=>norm(x.name))),ri=new Set(R.inv.map(x=>norm(x.name)+'|'+x.loc));
@@ -678,7 +686,7 @@ async function joinHousehold(raw){const code=fmtCode(raw);if(code.replace(/-/g,'
     if(!r.sid&&isS(SAMPLE_REC,r.name))continue;
     recs.push(r)}
   const stp=[...new Map([R.staples,S.staples].filter(Boolean).join(',').split(',').map(x=>x.trim()).filter(Boolean).map(x=>[x.toLowerCase(),x])).values()].join(', ');
-  S.list=list;S.inv=inv;S.recipes=recs;S.fod=Object.assign({},S.fod,R.fod);S.staples=stp||S.staples;S.starterSeen=[...new Set([...(S.starterSeen||[]),...R.seen])];S.sample=false;
+  S.list=list;S.inv=inv;S.recipes=recs;S.fod=Object.assign({},S.fod,R.fod);S.staples=stp||S.staples;S.starterSeen=[...new Set([...(S.starterSeen||[]),...R.seen])];S.members=Object.assign({},R.members,S.members);S.sample=false;
   SY={code,cur:0,sh,out:{},ph:{},at:0,err:''};sySave();
   const keepIds=new Set(recs.map(r=>r.id));
   for(const[a,b]of moves)await movePhoto(a,b);
@@ -699,14 +707,14 @@ async function shareInvite(code){const url=inviteURL(code),text=`Join our kitche
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('Invite copied. Paste it in a text message.')}catch(e){toast('Send this code: '+code)}}
 function householdCard(){
-  if(!SY.code)return`<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>Share with your household</b><p class="note" style="margin:4px 0 8px">Keep one grocery list, kitchen and recipe box (with photos and favorites) on both of your phones. Changes show up on the other phone in a few seconds, and it still works offline.</p><div class="bar" style="margin:0"><button class="pri" id="shStart">Start sharing</button><button id="shJoin">I have a code</button></div></div>`;
-  return`<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>Shared with your household</b><div class="note" id="syncSt" role="status" style="margin:2px 0 8px">${esc(syStatusText())}</div>
-  <div style="font-size:13px;color:var(--mute,#6b6b6b)">Household code</div><div style="font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;margin-bottom:8px;user-select:all">${esc(SY.code)}</div>
+  if(!SY.code)return`<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>Share with your household</b><p class="note" style="margin:4px 0 8px">Keep one grocery list, kitchen and recipe box (with photos and favorites) on both of your phones. Changes show up on the other phone in a few seconds, and it still works offline.</p><label for="shName" style="margin-top:0">Your name <span style="font-weight:400">(optional)</span></label><input id="shName" value="${esc(meName())}" placeholder="e.g. Sam" autocomplete="given-name" autocapitalize="words" maxlength="30" style="margin-bottom:8px"><div class="bar" style="margin:0"><button class="pri" id="shStart">Start sharing</button><button id="shJoin">I have a code</button></div></div>`;
+  return`<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>${otherNames().length?'Shared with '+esc(otherNames().join(' and ')):'Shared with your household'}</b><div class="note" id="syncSt" role="status" style="margin:2px 0 8px">${esc(syStatusText())}</div>
+  <div style="font-size:13px;color:var(--mute,#6b6b6b)">Household code</div><div style="font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;margin-bottom:8px;user-select:all">${esc(SY.code)}</div><label for="shName" style="margin-top:0">Your name <span style="font-weight:400">(optional)</span></label><input id="shName" value="${esc(meName())}" placeholder="e.g. Sam" autocomplete="given-name" autocapitalize="words" maxlength="30" style="margin-bottom:8px">
   <div class="bar" style="margin:0"><button class="pri" id="shInv">Invite someone</button><button id="shNow">Sync now</button></div>
   <button class="ghost" id="shStop" style="width:100%;margin-top:6px">Stop sharing on this phone</button></div>`}
-function bindHousehold(s){
-  const st=s.querySelector('#shStart');if(st)st.onclick=async()=>{st.disabled=true;st.textContent='Setting up…';try{const c=await startSharing();inviteSheet(c)}catch(e){st.disabled=false;st.textContent='Start sharing';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t start sharing. Try again.')}};
-  const jn=s.querySelector('#shJoin');if(jn)jn.onclick=()=>joinSheet('');
+function bindHousehold(s){const nm=s.querySelector('#shName');if(nm)nm.onchange=()=>{setMyName(nm.value);render()};
+  const st=s.querySelector('#shStart');if(st)st.onclick=async()=>{if(nm)setMyName(nm.value);st.disabled=true;st.textContent='Setting up…';try{const c=await startSharing();inviteSheet(c)}catch(e){st.disabled=false;st.textContent='Start sharing';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t start sharing. Try again.')}};
+  const jn=s.querySelector('#shJoin');if(jn)jn.onclick=()=>{if(nm)setMyName(nm.value);joinSheet('')};
   const iv=s.querySelector('#shInv');if(iv)iv.onclick=()=>inviteSheet(SY.code);
   const nw=s.querySelector('#shNow');if(nw)nw.onclick=async()=>{nw.disabled=true;await syRun();nw.disabled=false;toast(SY.err?syStatusText():'Up to date')};
   const sp=s.querySelector('#shStop');if(sp)sp.onclick=()=>{if(sp.dataset.sure){stopSharing();closeSheet();toast('Stopped sharing. Everything stays on this phone.');return}sp.dataset.sure=1;sp.textContent='Tap again to stop sharing. Your things stay on this phone.'}}
@@ -715,12 +723,12 @@ function inviteSheet(code){sheet('Invite someone',`<p style="margin:0 0 10px">Se
   <button class="pri" id="ivSend" style="width:100%">Send invite…</button>
   <p class="note">If Pantry Pal is already on their Home Screen, they can open it, tap the gear, tap <b>I have a code</b> and type the code instead. Anyone with this code can see and change your shared things, so only send it to people in your home.</p>`,s=>{s.querySelector('#ivSend').onclick=()=>shareInvite(code)})}
 function joinSheet(pre){sheet('Join a household',`<p style="margin:0 0 10px">Type the code from the other phone. Everything already on this phone is added to the shared list, kitchen and recipes, and a copy is kept as a backup.</p>
-  <form id="jnF"><label for="jnI">Household code</label><input id="jnI" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" value="${esc(fmtCode(pre))}" style="font:700 20px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;text-transform:uppercase"><button class="pri" id="jnB" style="width:100%;margin-top:10px">Join</button></form><p class="note" id="jnE" role="alert"></p>`,s=>{
+  <form id="jnF"><label for="jnN" style="margin-top:0">Your name <span style="font-weight:400">(optional)</span></label><input id="jnN" value="${esc(meName())}" placeholder="e.g. Sam" autocomplete="given-name" autocapitalize="words" maxlength="30" style="margin-bottom:8px"><label for="jnI">Household code</label><input id="jnI" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX" value="${esc(fmtCode(pre))}" style="font:700 20px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;text-transform:uppercase"><button class="pri" id="jnB" style="width:100%;margin-top:10px">Join</button></form><p class="note" id="jnE" role="alert"></p>`,s=>{
     const f=s.querySelector('#jnF'),b=s.querySelector('#jnB'),er=s.querySelector('#jnE');
-    f.onsubmit=async e=>{e.preventDefault();b.disabled=true;b.textContent='Joining…';er.textContent='';let r;
+    f.onsubmit=async e=>{e.preventDefault();setMyName(s.querySelector('#jnN').value);b.disabled=true;b.textContent='Joining…';er.textContent='';let r;
       try{r=await joinHousehold(s.querySelector('#jnI').value)}catch(x){r=navigator.onLine===false?'off':'err'}
       if(r==='ok'){closeSheet();try{const u=new URL(location.href);u.searchParams.set('join',SY.code.replace(/-/g,''));history.replaceState(null,'',u)}catch(x){}
-        toast('You’re in! Everything is shared now.');if(!navigator.standalone&&/iPhone|iPad/.test(navigator.userAgent))setTimeout(()=>sheet('One more step',`<p>To open Pantry Pal like an app, tap the <b>Share</b> button at the bottom of Safari, then <b>Add to Home Screen</b>.</p><button class="pri" data-close style="width:100%">Got it</button>`),2600);return}
+        toast(`You’re in${meName()?', '+meName():''}! Everything is shared now.`);if(!navigator.standalone&&/iPhone|iPad/.test(navigator.userAgent))setTimeout(()=>sheet('One more step',`<p>To open Pantry Pal like an app, tap the <b>Share</b> button at the bottom of Safari, then <b>Add to Home Screen</b>.</p><button class="pri" data-close style="width:100%">Got it</button>`),2600);return}
       b.disabled=false;b.textContent='Join';er.textContent={short:'That code is too short. It has 12 letters and numbers.',nope:'That code didn’t match a household. Check it and try again.',off:'You’re offline. Connect to the internet and try again.'}[r]||'Couldn’t join just now. Try again.'}})}
 
 // keep in step: on open, when coming back to the app, when back online, and every few seconds while open
