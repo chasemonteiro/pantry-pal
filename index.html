@@ -233,7 +233,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='24 (Dec 6)';
+const APP_VERSION='25 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -894,14 +894,13 @@ if(planPrune())save();
 
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
-  sheet('Settings',`<div class="card" style="padding:6px 14px"><div class="note" id="fitInfo" style="margin:8px 0 0;font-size:12px"></div></div><div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<p class="note">${SY.code?'Everything is saved on this phone too, so it works without a connection.':'Everything is saved on this phone only.'} A backup is a copy you can paste into another phone. Recipe photos aren\u2019t part of the backup.</p>
+  sheet('Settings',`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<p class="note">${SY.code?'Everything is saved on this phone too, so it works without a connection.':'Everything is saved on this phone only.'} A backup is a copy you can paste into another phone. Recipe photos aren\u2019t part of the backup.</p>
   <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
   <p class="note">Separate items with commas.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
   <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button>
   ${S.sample?`<div class="card" style="padding:12px 14px;margin-top:14px"><b>Sample data</b><p class="note">The starting kitchen items and list are examples. Clearing them keeps your recipes.</p><button class="acc" id="clr" style="width:100%">Clear samples and start fresh</button></div>`:''}`,s=>{
     const bk=s.querySelector('#bk');bindHousehold(s);
-    fitHeight();{const f=window.__fit||{};s.querySelector('#fitInfo').textContent=`Screen info: ${f.sa?'icon':'browser'} · top ${f.top} · inner ${f.ih} · screen ${f.sh} · app ${f.bh}`}
     s.querySelector('#upd').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.lastChild.textContent='Updating…';save();
       try{await fetch('index.html?fresh='+Date.now(),{cache:'reload'})}catch(err){}
       try{if('caches' in window){for(const k of await caches.keys())await caches.delete(k)}}catch(err){}
