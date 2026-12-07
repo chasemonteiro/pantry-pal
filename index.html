@@ -116,6 +116,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
+const APP_VERSION='3 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -328,7 +329,7 @@ new MutationObserver(()=>bindDots($('#view'))).observe($('#view'),{childList:tru
 
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
-  sheet('Settings',`<p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there.</p>
+  sheet('Settings',`<p class="note">App version ${APP_VERSION}.</p><p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there.</p>
   <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
   <p class="note">Separate items with commas.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
@@ -346,7 +347,11 @@ $('#gear').onclick=()=>{
 function fitHeight(){const sa=window.navigator.standalone===true;const h=Math.max(window.innerHeight,document.documentElement.clientHeight,sa&&window.matchMedia('(orientation: portrait)').matches?screen.height:0);document.documentElement.style.setProperty('--app-h',h+'px')}
 fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();
-if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{
+  let reloaded=false;const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{});
+}catch(e){}}
 }
 </script>
 </body>
