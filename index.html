@@ -223,7 +223,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='17 (Dec 6)';
+const APP_VERSION='18 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -368,7 +368,7 @@ let justDone=null;
 function partOfDay(){const d=new Date(),h=d.getHours();const day=d.toLocaleDateString(undefined,{weekday:'long'});return day+' '+(h<5?'night':h<12?'morning':h<17?'afternoon':h<21?'evening':'night')}
 // rank recipes: low FODMAP first, then fewest missing, then most use-soon items used
 function suggestions(){
-  const soon=S.inv.filter(i=>i.exp&&daysTo(i.exp)<=3);
+  const soon=[];
   return S.recipes.map(r=>{const ing=r.ingredients.map(parseIng);const miss=ing.filter(x=>!haveIt(x.name));const hi=ing.filter(x=>recipeFod(x,r.serves).l==='high');
     const used=soon.filter(v=>ing.some(x=>{const h=haveIt(x.name);return h&&h.id===v.id}));
     const off=r.meal&&r.meal!==mealNow()?1:0;
@@ -388,7 +388,6 @@ function littleThings(){const m=new Date().getMonth();const se=SEASON.find(x=>x[
   ${se?`<div class="lt"><span class="ic ${se[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${SEASON_ART[se[1]]}</svg></span><span><span class="lab">In season this ${se[1]}</span><b>${se[2]}</b><span class="note">All low FODMAP in normal portions.</span></span></div>`:''}</div>`}
 function vHome(){
   const sg=suggestions();if(idea>=sg.length)idea=0;const g=sg[idea];
-  const soon=S.inv.filter(i=>i.exp&&daysTo(i.exp)<=3).sort((a,b)=>daysTo(a.exp)-daysTo(b.exp)).slice(0,4);
   const open=S.list.filter(i=>!i.done);
   const when=n=>n<0?'Expired':n===0?'Today':n===1?'Tomorrow':`In ${n} days`;
   const tag=g?(g.hi.length?`<p class="tag warn">${g.hi.length} HIGH FODMAP · TAP FOR SWAPS</p>`:g.miss.length?`<p class="tag">LOW FODMAP · MISSING ${g.miss.length}</p>`:`<p class="tag">FROM WHAT YOU HAVE · LOW FODMAP</p>`):'';
@@ -396,8 +395,6 @@ function vHome(){
   $('#view').innerHTML=`
   <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}<span class="ribbon">${(()=>{const h=new Date().getHours();return h>=5&&h<11?'This morning':h>=11&&h<15?'For lunch':'Tonight'})()}</span></div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
    :`<div class="dinner"><div class="in">${emptyState('book','No recipes yet','Add a few favorites and this spot will suggest one each night.')}<div class="btns"><button class="pri" id="newR">Add a recipe</button></div></div></div>`}
-  <div class="sec"><h3>Use soon</h3><button data-go="kitchen">Kitchen</button></div>
-  ${soon.length?`<div class="soon">${soon.map(i=>{const n=daysTo(i.exp);return`<button data-inv="${i.id}"><b>${esc(i.name)}</b><span class="exp ${n<=0?'bad':'soon'}">${when(n)}</span></button>`}).join('')}</div>`:'<p class="note">Nothing is close to its use-by date.</p>'}
   ${littleThings()}
   <div class="sec"><h3>Grocery list${open.length?` · ${open.length}`:''}</h3><button data-go="list">Open</button></div>
   <div class="peek"><p style="margin-top:10px">${open.length?open.slice(0,6).map(i=>esc(i.name)).join(', ')+(open.length>6?` and ${open.length-6} more`:''):'Nothing on the list.'}</p>
@@ -407,7 +404,6 @@ function vHome(){
   const n=$('#newR');if(n)n.onclick=()=>editRecipe(null);
   const sd=$('#swd');if(sd)sd.onclick=()=>{const w=swapOfDay();if(w)fodSheet(w.k)};
   $('#view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-  $('#view').querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>editInv(S.inv.find(i=>i.id===b.dataset.inv)));
   $('#qaF').onsubmit=e=>{e.preventDefault();const v=$('#qaI').value.trim();if(!v)return;const ok=addToList(v);save();vHome();toast(ok?'Added to your list':'Already on your list');$('#qaI').focus()};
 }
 
@@ -440,10 +436,9 @@ function editListItem(it){
 }
 function putAway(){
   const done=S.list.filter(i=>i.done);
-  sheet('Put away',`<p class="note">Choose where each item goes. Use-by dates are optional.</p><form id="pf">${done.map(i=>`<div class="card" style="padding:4px 14px 12px"><div class="nm" style="font-size:17px;padding-top:8px"><b>${esc(i.name)}</b> ${i.qty?`<span class="sub">${esc(i.qty)}</span>`:''}</div><div class="grid2"><div><label for="l_${i.id}">Where</label><select id="l_${i.id}">${LOCS.map(l=>`<option ${l===guessLoc(i.name)?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="x_${i.id}">Use by</label><input type="date" id="x_${i.id}"></div></div><div class="bar" style="margin-top:6px">${[3,7,14].map(d=>`<button type="button" class="sm" data-pd="${i.id}" data-d="${d}">+${d} days</button>`).join('')}</div></div>`).join('')}<button class="pri" style="width:100%">Move to kitchen</button></form>`,s=>{
-    s.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{s.querySelector('#x_'+b.dataset.pd).value=addDays(+b.dataset.d);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+  sheet('Put away',`<p class="note">Choose where each item goes.</p><form id="pf">${done.map(i=>`<div class="card" style="padding:4px 14px 12px"><div class="nm" style="font-size:17px;padding-top:8px"><b>${esc(i.name)}</b> ${i.qty?`<span class="sub">${esc(i.qty)}</span>`:''}</div><label for="l_${i.id}">Where</label><select id="l_${i.id}">${LOCS.map(l=>`<option ${l===guessLoc(i.name)?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}<button class="pri" style="width:100%">Move to kitchen</button></form>`,s=>{
     s.querySelector('#pf').onsubmit=e=>{e.preventDefault();snap();
-      done.forEach(i=>{const loc=s.querySelector('#l_'+i.id).value,exp=s.querySelector('#x_'+i.id).value;
+      done.forEach(i=>{const loc=s.querySelector('#l_'+i.id).value,exp='';
         const ex=S.inv.find(v=>norm(v.name)===norm(i.name)&&v.loc===loc);
         if(ex){const a=qtyNum(ex.qty),b=qtyNum(i.qty);const ua=String(ex.qty).replace(/^[\d.]+/,'').trim(),ub=String(i.qty).replace(/^[\d.]+/,'').trim();ex.qty=(a!==null&&b!==null&&ua===ub)?(a+b)+(ua?' '+ua:''):(i.qty||ex.qty);if(exp)ex.exp=exp}
         else S.inv.push({id:uid(),name:i.name,qty:i.qty||'1',loc,exp});});
@@ -454,13 +449,11 @@ function putAway(){
 // ---------- KITCHEN ----------
 function vKitchen(){
   const items=S.inv.filter(i=>(locF==='All'||i.loc===locF)&&(!q||norm(i.name).includes(norm(q))))
-    .sort((a,b)=>(a.exp?daysTo(a.exp):1e9)-(b.exp?daysTo(b.exp):1e9)||a.name.localeCompare(b.name));
-  const soon=S.inv.filter(i=>i.exp&&daysTo(i.exp)<=3);
+    .sort((a,b)=>a.name.localeCompare(b.name));
   const groups=locF==='All'?LOCS:[locF];
   shell('kq',`<div class="add"><input id="kq" type="search" placeholder="Search your kitchen" aria-label="Search kitchen"><button class="pri" id="kAdd">Add</button></div>`,`
   <div class="seg" role="group" aria-label="Filter by place">${['All',...LOCS].map(l=>`<button aria-pressed="${l===locF}" data-loc="${l}">${l} <span style="opacity:.7">${l==='All'?S.inv.length:S.inv.filter(i=>i.loc===l).length}</span></button>`).join('')}</div>
-  ${soon.length&&locF==='All'&&!q?`<div class="warn"><b>Use soon:</b> ${soon.map(i=>esc(i.name)).join(', ')}</div>`:''}
-  ${items.length?groups.map(g=>{const gi=items.filter(i=>i.loc===g);return gi.length?`<div class="card"><h2>${g}</h2>${gi.map(i=>`<div class="row" data-id="${i.id}"><div class="main" data-act="edit" role="button" tabindex="0" aria-label="Edit ${esc(i.name)}"><div class="nm">${esc(i.name)}</div><div class="sub">${expTag(i.exp)}</div></div>${dot(i.name)}<div class="qty"><button data-act="dec" aria-label="Less ${esc(i.name)}">−</button><span>${esc(i.qty)}</span><button data-act="inc" aria-label="More ${esc(i.name)}">+</button></div></div>`).join('')}</div>`:''}).join(''):(q?`<div class="empty">Nothing matches.</div>`:emptyState('fridge','Your kitchen is empty','Check items off your list and tap Put away, or tap Add.'))}`);
+  ${items.length?groups.map(g=>{const gi=items.filter(i=>i.loc===g);return gi.length?`<div class="card"><h2>${g}</h2>${gi.map(i=>`<div class="row" data-id="${i.id}"><div class="main" data-act="edit" role="button" tabindex="0" aria-label="Edit ${esc(i.name)}"><div class="nm">${esc(i.name)}</div></div>${dot(i.name)}<div class="qty"><button data-act="dec" aria-label="Less ${esc(i.name)}">−</button><span>${esc(i.qty)}</span><button data-act="inc" aria-label="More ${esc(i.name)}">+</button></div></div>`).join('')}</div>`:''}).join(''):(q?`<div class="empty">Nothing matches.</div>`:emptyState('fridge','Your kitchen is empty','Check items off your list and tap Put away, or tap Add.'))}`);
   $('#view').querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{locF=b.dataset.loc;render()});
   const kq=$('#kq');if(document.activeElement!==kq)kq.value=q;kq.oninput=()=>{q=kq.value;render()};
   $('#kAdd').onclick=()=>editInv(null);
@@ -469,10 +462,9 @@ function vKitchen(){
 function usedUp(i){snap();S.inv=S.inv.filter(x=>x!==i);const added=addToList(i.name,'');save();render();toast(`${i.name} used up${added?', added to list':''}`,true)}
 function editInv(it){
   const n=!it;it=it||{name:'',qty:'1',loc:locF==='All'?'Fridge':locF,exp:''};
-  sheet(n?'Add to kitchen':'Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}" required><div class="grid2"><div><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}"></div><div><label for="el">Where</label><select id="el">${LOCS.map(l=>`<option ${l===it.loc?'selected':''}>${l}</option>`).join('')}</select></div></div><label for="ex">Use by (optional)</label><input type="date" id="ex" value="${esc(it.exp)}"><div class="bar" style="margin-top:6px">${[3,7,14].map(d=>`<button type="button" class="sm" data-d="${d}">+${d} days</button>`).join('')}<button type="button" class="sm" data-d="">No date</button></div><div class="bar"><button class="pri">Save</button>${n?'':'<button type="button" id="used">Used up</button><button type="button" class="acc" id="del">Delete</button>'}</div></form>`,s=>{
-    s.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{s.querySelector('#ex').value=b.dataset.d?addDays(+b.dataset.d):''});
+  sheet(n?'Add to kitchen':'Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}" required><div class="grid2"><div><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}"></div><div><label for="el">Where</label><select id="el">${LOCS.map(l=>`<option ${l===it.loc?'selected':''}>${l}</option>`).join('')}</select></div></div><div class="bar"><button class="pri">Save</button>${n?'':'<button type="button" id="used">Used up</button><button type="button" class="acc" id="del">Delete</button>'}</div></form>`,s=>{
     s.querySelector('#ef').onsubmit=e=>{e.preventDefault();const name=s.querySelector('#en').value.trim();if(!name)return;
-      Object.assign(it,{name,qty:s.querySelector('#eq').value.trim(),loc:s.querySelector('#el').value,exp:s.querySelector('#ex').value});
+      Object.assign(it,{name,qty:s.querySelector('#eq').value.trim(),loc:s.querySelector('#el').value});
       if(n){it.id=uid();S.inv.push(it)}save();closeSheet();render()};
     if(!n){s.querySelector('#del').onclick=()=>{snap();S.inv=S.inv.filter(x=>x!==it);save();closeSheet();render();toast('Item deleted',true)};
       s.querySelector('#used').onclick=()=>{closeSheet();usedUp(it)}}
