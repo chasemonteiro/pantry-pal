@@ -162,6 +162,23 @@ nav .home[aria-current=page] .disc{animation:hop .35s cubic-bezier(.3,1.6,.5,1)}
 .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:#2B2118;color:#FBF6EC;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;z-index:30;max-width:92vw;font-size:15px}
 .toast button{background:none;color:#F2C14E;font-weight:700}
 .hidden{display:none!important}
+.shelf{margin:16px 0 4px}.shelf .sh{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 8px}
+.shelf h3{font-family:var(--serif);font-size:21px;margin:0}.shelf .sh button{background:none;border:0;color:var(--t-acc,var(--acc));font-weight:600;font-size:15px;min-height:44px;padding:0 4px}
+.shelf .sub{font-size:13px;color:var(--mute);margin:-6px 2px 8px}
+.rrow{display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-padding:0 16px}.rrow::-webkit-scrollbar{display:none}
+.rcard{display:flex;flex-direction:column;align-items:stretch;flex:none;width:150px;scroll-snap-align:start;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0;overflow:hidden;min-height:0;position:relative;color:var(--ink)}
+.rcard .cv{display:block;height:96px;width:100%}.rcard .cv svg{display:block;width:100%;height:100%}
+.rcard .t{display:block;padding:8px 10px 10px}.rcard b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--serif);font-size:16px;line-height:1.2;min-height:38px}
+.rcard .m{display:block;font-size:12px;color:var(--mute);margin-top:4px}.rcard .m.have{color:var(--t-low,var(--low));font-weight:600}.rcard .m.hi{color:var(--t-high,var(--high));font-weight:600;margin-top:2px}
+.heart{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:99px;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:15px;color:#B4532A}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .rcard{width:auto}
+.meals{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0 6px}
+.meals button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600;min-height:64px;color:var(--ink)}
+.meals button .ic{font-size:22px;line-height:1}.meals button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tg{display:flex;gap:8px;margin:8px 0 10px}.tg button{flex:1;min-height:40px;padding:0 6px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--ink);white-space:nowrap}.tg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.cnt{font-size:13px;color:var(--mute);margin:0 2px 8px}
+.back{background:none;border:0;color:var(--t-acc,var(--acc));font-weight:600;font-size:16px;padding:0 2px;min-height:44px;margin-bottom:2px}
+.favb[aria-pressed=true]{color:#B4532A}
 </style>
 </head>
 <body>
@@ -191,7 +208,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='10 (Dec 6)';
+const APP_VERSION='11 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -426,16 +443,47 @@ function editInv(it){
 
 // ---------- RECIPES ----------
 let rq='';
-let mealF='All';
+// browse state: null = shelves; otherwise a grid {meal, have, fav, copy}
+let rv=null;
+const MEAL_IC={Breakfast:'\u{1F95E}',Lunch:'\u{1F957}',Dinner:'\u{1F372}',Snack:'\u{1F37F}',Dessert:'\u{1F36A}'};
+const mealLabel=m=>m==='Snack'?'Snacks':m==='Dessert'?'Desserts':m;
+const isCopy=r=>/\bdupe\b|copycat/i.test(r.name);
+const shortName=n=>n.replace(/\s*\([^)]*\bdupe\)\s*$/i,'');
+function recInfo(r){const ing=r.ingredients.map(parseIng);const miss=ing.filter(x=>!haveIt(x.name)).length;const hi=ing.filter(x=>recipeFod(x,r.serves).l==='high').length;return{r,miss,hi,n:ing.length}}
+function rCard(x){const r=x.r;return`<button class="rcard" data-r="${r.id}" aria-label="${esc(r.name)}"><span class="cv">${cover(r.name,false)}</span>${r.fav?'<span class="heart" aria-hidden="true">♥</span>':''}<span class="t"><b>${esc(shortName(r.name))}</b><span class="m${x.miss?'':' have'}">${x.miss?`Need ${x.miss} more`:'✓ You have it all'}</span>${x.hi?`<span class="m hi">${x.hi} high FODMAP</span>`:''}</span></button>`}
+const byReady=(a,b)=>a.miss-b.miss||a.r.name.localeCompare(b.r.name);
+function mealTiles(sel){return`<div class="meals" role="group" aria-label="Meals">${MEALS.map(m=>`<button data-meal="${m}" aria-pressed="${m===sel}"><span class="ic" aria-hidden="true">${MEAL_IC[m]}</span>${mealLabel(m)}</button>`).join('')}</div>`}
 function vRecipes(){
-  const rs=S.recipes.filter(r=>(mealF==='All'||r.meal===mealF)&&(!rq||norm(r.name+' '+r.ingredients.join(' ')).includes(norm(rq)))).sort((a,b)=>a.name.localeCompare(b.name));
-  shell('rq',`<div class="add"><input id="rq" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes"><button class="pri" id="rAdd">New</button></div><div class="seg" role="group" aria-label="Filter by meal">${['All',...MEALS].map(m=>`<button aria-pressed="${m===mealF}" data-meal="${m}">${m==='Snack'?'Snacks':m==='Dessert'?'Desserts':m}</button>`).join('')}</div>`,`
-  ${rs.length?rs.map(r=>{const ing=r.ingredients.map(parseIng);const miss=ing.filter(x=>!haveIt(x.name)).length;const hi=ing.filter(x=>recipeFod(x,r.serves).l==='high').length;
-   return`<button class="rc" data-r="${r.id}"><span class="cv">${cover(r.name,false)}</span><span class="tx"><b>${esc(r.name)}</b><span>${r.meal?esc(r.meal)+' · ':''}${miss?`Missing ${miss} of ${ing.length}`:'You have everything'} · ${hi?`<span style="color:var(--t-high);font-weight:600">${hi} high FODMAP</span>`:'<span style="color:var(--t-low);font-weight:600">No high FODMAP flags</span>'}</span></span></button>`}).join(''):(rq||mealF!=='All'?`<div class="empty">No recipes match.</div>`:emptyState('book','No recipes yet','Tap New to add your first one.'))}`);
+  shell('rq',`<div class="add"><input id="rq" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes"><button class="pri" id="rAdd">New</button></div>`,recBody());
   $('#res').classList.toggle('stag',animIn);const r=$('#rq');if(document.activeElement!==r)r.value=rq;r.oninput=()=>{rq=r.value;render()};
   $('#rAdd').onclick=()=>editRecipe(null);
-  $('#view').querySelectorAll('[data-meal]').forEach(b=>b.onclick=()=>{mealF=b.dataset.meal;$('#view').querySelectorAll('[data-meal]').forEach(x=>x.setAttribute('aria-pressed',x===b));vRecipes()});
-  $('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>showRecipe(S.recipes.find(x=>x.id===b.dataset.r)));
+  const V=$('#res');
+  V.querySelectorAll('[data-meal]').forEach(b=>b.onclick=()=>{const m=b.dataset.meal;rv=rv&&rv.meal===m?{...rv,meal:null}:{...(rv||{}),meal:m};openGrid()});
+  V.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const k=b.dataset.all;rv=MEALS.includes(k)?{meal:k}:{[k]:true};openGrid()});
+  V.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{rv={...rv,[b.dataset.tg]:!rv[b.dataset.tg]};vRecipes()});
+  const bk=$('#rBack');if(bk)bk.onclick=()=>{rv=null;vRecipes();$('#view').scrollTop=0};
+  V.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>showRecipe(S.recipes.find(x=>x.id===b.dataset.r)));
+}
+function openGrid(){vRecipes();$('#view').scrollTop=0}
+function recBody(){
+  const all=S.recipes.map(recInfo);
+  if(rq){const hits=all.filter(x=>norm(x.r.name+' '+x.r.ingredients.join(' ')).includes(norm(rq))).sort(byReady);
+    return hits.length?`<p class="cnt">${hits.length} recipe${hits.length>1?'s':''}</p><div class="grid">${hits.map(rCard).join('')}</div>`:`<div class="empty">No recipes match.</div>`}
+  if(!all.length)return emptyState('book','No recipes yet','Tap New to add your first one.');
+  if(rv){const g=all.filter(x=>(!rv.meal||x.r.meal===rv.meal)&&(!rv.have||!x.miss)&&(!rv.fav||x.r.fav)&&(!rv.copy||isCopy(x.r))).sort(byReady);
+    const what=rv.meal?mealLabel(rv.meal).toLowerCase():'recipes';
+    return`<button class="back" id="rBack">‹ All recipes</button>${mealTiles(rv.meal)}
+    <div class="tg" role="group" aria-label="Show only">${[['have','✓ Have it all'],['fav','♥ Favorites'],['copy','Copycats']].map(([k,l])=>`<button data-tg="${k}" aria-pressed="${!!rv[k]}">${l}</button>`).join('')}</div>
+    ${g.length?`<p class="cnt">${g.length} ${g.length===1?what.replace(/s$/,''):what} · ones you can make first</p><div class="grid">${g.map(rCard).join('')}</div>`:`<div class="empty">Nothing here yet.${rv.fav?' Tap the heart on a recipe to save it here.':''}</div>`}`}
+  const shelf=(title,sub,xs,key)=>xs.length?`<section class="shelf"><div class="sh"><h3>${title}</h3>${key&&xs.length>3?`<button data-all="${key}">See all ${xs.length}</button>`:''}</div>${sub?`<p class="sub">${sub}</p>`:''}<div class="rrow">${xs.slice(0,12).map(rCard).join('')}</div></section>`:'';
+  const now=mealNow();const ready=all.filter(x=>x.r.meal===now&&x.miss<=2&&!x.hi).sort(byReady);
+  const mine=all.filter(x=>!x.r.sid&&!x.r.meal).sort(byReady);
+  return mealTiles(null)
+   +shelf(`Make for ${mealLabel(now).toLowerCase()}`,'From what’s in your kitchen',ready,'have')
+   +shelf('Your favorites','',all.filter(x=>x.r.fav).sort(byReady),'fav')
+   +shelf('Your recipes','',mine)
+   +shelf('Takeout copycats','Low FODMAP takes on restaurant favorites',all.filter(x=>isCopy(x.r)).sort(byReady),'copy')
+   +MEALS.map(m=>shelf(mealLabel(m),'',all.filter(x=>x.r.meal===m).sort(byReady),m)).join('');
 }
 function showRecipe(r){
   const ing=r.ingredients.map(l=>({line:l,...parseIng(l)}));
@@ -446,8 +494,9 @@ function showRecipe(r){
   <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
   ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
   <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}</div>
-  <div class="bar"><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
+  <div class="bar"><button id="favR" class="favb" aria-pressed="${!!r.fav}">${r.fav?'\u2665 Favorite':'\u2661 Favorite'}</button><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
     const am=s.querySelector('#addMiss');if(am)am.onclick=()=>{let n=0;miss.forEach(x=>{if(addToList(x.line))n++});save();closeSheet();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
+    s.querySelector('#favR').onclick=e=>{r.fav=!r.fav;save();const b=e.currentTarget;b.setAttribute('aria-pressed',r.fav);b.textContent=(r.fav?'\u2665':'\u2661')+' Favorite';render();toast(r.fav?'Saved to favorites':'Removed from favorites')};
     s.querySelector('#edR').onclick=()=>editRecipe(r);
     s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
     bindDots(s);
