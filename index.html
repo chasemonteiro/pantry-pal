@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pantry Pal</title>
+<meta name="theme-color" content="#1f5135">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pantry Pal">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: friendly, practical kitchen helper; calm, no clutter
+   IDEA: a fridge door: the list is the note on the door, the shelves are the kitchen
+   PICTURE: the working list itself, big tap rows, colour-coded FODMAP dots
+   COLOUR and TYPE: basil green header, white shelves, tomato accent; system font like a native iPhone app
+   LAYOUT: one column, bottom tab bar, sheets slide up from the bottom */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f3,#101512);--card:light-dark(#fff,#1a211c);--ink:light-dark(#17211a,#e8efe9);
+--mute:light-dark(#5d6b61,#9aa99e);--line:light-dark(#e1e7e2,#2a332d);--brand:#1f5135;--brand2:light-dark(#e6efe8,#203a2a);
+--acc:#e2492f;--low:#2f8f4e;--mod:#d99a1e;--high:#d23c2c;--unk:light-dark(#b9c2bb,#4a554d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header h1{font-size:28px;line-height:1.05;margin:0;flex:1;letter-spacing:-.01em}
+header button{background:rgba(255,255,255,.14);color:#fff}
+main{padding:12px 14px calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{background:none;border-radius:0;flex-direction:column;gap:2px;font-size:12px;color:var(--mute);padding:8px 0 6px;min-height:56px}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--brand)}
+@media (prefers-color-scheme:dark){nav button[aria-current=page]{color:#7fcf98}}
+:root[data-theme=dark] nav button[aria-current=page]{color:#7fcf98}
+button{font:inherit;border:0;border-radius:12px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;background:var(--brand2);color:var(--ink)}
+button.pri{background:var(--brand);color:#fff;font-weight:600}
+button.acc{background:var(--acc);color:#fff;font-weight:600}
+button.ghost{background:none;color:var(--mute)}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7fb894;outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
+textarea{min-height:120px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.add{display:flex;gap:8px;margin:4px 0 12px}
+.add input{flex:1}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px}
+.seg button{min-height:36px;border-radius:99px;font-size:14px;flex:none;background:var(--card);border:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);overflow:hidden;margin-bottom:12px}
+.card h2{font-size:13px;color:var(--mute);margin:0;padding:10px 14px 4px;font-weight:600}
+.row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);min-height:56px}
+.card h2+.row,.card>.row:first-child{border-top:0}
+.row .main{flex:1}
+.row .nm{font-size:17px;overflow-wrap:anywhere}
+.row .sub{font-size:13px;color:var(--mute)}
+.chk{width:28px;height:28px;border-radius:50%;border:2px solid var(--unk);flex:none;padding:0;min-height:0;background:none}
+.done .chk{background:var(--low);border-color:var(--low)}
+.done .chk::after{content:"";width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.done .nm{text-decoration:line-through;color:var(--mute)}
+.dot{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;min-height:0;white-space:nowrap;color:#fff}
+.dot.low{background:var(--low)}.dot.mod{background:var(--mod)}.dot.high{background:var(--high)}.dot.unk{background:var(--unk);color:var(--ink)}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:36px;min-height:36px;padding:0;font-size:20px}
+.qty span{min-width:2.4em;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.exp{font-size:12px;font-weight:600;white-space:nowrap}
+.exp.bad{color:var(--high)}.exp.soon{color:var(--mod)}
+.empty{text-align:center;color:var(--mute);padding:28px 16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.bar button{flex:1}
+.note{font-size:13px;color:var(--mute);margin:8px 2px}
+.rc{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;min-height:0}
+.rc b{display:block;font-size:18px}
+.rc span{font-size:13px;color:var(--mute)}
+.warn{background:light-dark(#fdf1ef,#3a1d19);border:1px solid light-dark(#f3c7bf,#6b2b22);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.ok{background:light-dark(#eef7f0,#183222);border:1px solid light-dark(#c6e3cf,#2d5a3c);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+.sheet .hd{display:flex;align-items:center;gap:8px;position:sticky;top:-8px;background:var(--bg);padding:10px 0;z-index:1}
+.sheet .hd h3{flex:1;margin:0;font-size:20px}
+@keyframes up{from{transform:translateY(60px)}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:#17211a;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;z-index:30;max-width:92vw;font-size:15px}
+.toast button{background:none;color:#9fe0b2;font-weight:700}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Grocery list</h1><button id="gear" aria-label="Settings and backup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
+<main id="view"></main>
+<nav>
+<button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>List</button>
+<button data-tab="kitchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M8 6v1M8 13v3"/></svg>Kitchen</button>
+<button data-tab="recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h6"/></svg>Recipes</button>
+<button data-tab="fodmap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21c-5 0-8-4-8-9 4 0 8 2 8 6 0-6 3-10 8-12 0 9-3 15-8 15z"/></svg>FODMAP</button>
+</nav>
+<div id="sheet"></div>
+<div id="toast" class="toast hidden"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+<script>
+{
+// ---------- low FODMAP guide (general guide only; Monash app is the source of truth) ----------
+// [keywords, level, note]  level: low | mod (portion matters) | high
+const GUIDE=[["carrot", "low", "Low FODMAP serve: 75 g (1 standard serve)", "Carrot"], ["potato,white potato,potatoes", "low", "Low FODMAP serve: 75 g+ Generous serves fine.", "Potato (white)"], ["lettuce,romaine,iceberg,mixed greens,salad leaves", "low", "Low FODMAP serve: 75 g+", "Lettuce (all types)"], ["spinach,baby spinach", "low", "Low FODMAP serve: 75 g", "Spinach (baby)"], ["kale", "low", "Low FODMAP serve: 75 g", "Kale"], ["bok choy,pak choy", "low", "Low FODMAP serve: 75 g", "Bok choy / pak choy"], ["cucumber", "low", "Low FODMAP serve: 75 g", "Cucumber"], ["zucchini,courgette", "low", "Low FODMAP serve: 65 g Larger serves rise in fructose.", "Zucchini / courgette"], ["eggplant,aubergine", "low", "Low FODMAP serve: 75 g", "Eggplant / aubergine"], ["green beans,string beans", "low", "Low FODMAP serve: 75 g", "Green beans"], ["green pepper,green bell pepper,green capsicum", "low", "Low FODMAP serve: 75 g", "Bell pepper, green"], ["bell pepper,red pepper,red bell pepper,capsicum,red capsicum,yellow pepper,orange pepper", "mod", "Low FODMAP serve: about 40 g Monash lists red capsicum as high in a typical serve.", "Bell pepper, red"], ["cabbage,red cabbage,white cabbage,green cabbage", "low", "Low FODMAP serve: 75 g", "Cabbage, red or white"], ["savoy cabbage", "mod", "Low FODMAP serve: 40 g (1/2 cup)", "Cabbage, savoy"], ["broccoli,broccoli florets", "low", "Low FODMAP serve: 75 g Stalks are moderate (fructose); keep stalks small.", "Broccoli heads"], ["parsnip", "low", "Low FODMAP serve: 75 g", "Parsnip"], ["radish", "low", "Low FODMAP serve: 75 g", "Radish"], ["kabocha,japanese pumpkin,pumpkin", "low", "Low FODMAP serve: 75 g", "Kabocha / Japanese pumpkin"], ["butternut,butternut squash", "mod", "Low FODMAP serve: about 45 g Larger serves high.", "Butternut squash"], ["sweet potato,yam", "mod", "Low FODMAP serve: about 70 g Monash shopping list rates 75 g low; above that rises.", "Sweet potato"], ["tomato,tomatoes,canned tomatoes,diced tomatoes,crushed tomatoes,tomato paste", "low", "Low FODMAP serve: about 65 g fresh; canned 75 g Monash Step 1 lists tomato as high, but its shopping list rates canned tomato low; sources disagree.", "Tomato (fresh, canned)"], ["cherry tomato,grape tomatoes", "low", "Low FODMAP serve: 45 g (3 medium) Larger serves rise.", "Cherry tomatoes"], ["corn,sweet corn,corn on the cob", "mod", "Low FODMAP serve: 38 g (1/2 cob)", "Corn (sweet corn)"], ["corn kernels,canned corn", "low", "Low FODMAP serve: 75 g Listed low by Monash shopping list.", "Corn kernels (canned)"], ["snow peas,mange tout", "mod", "Low FODMAP serve: 16 g (5 pods)", "Snow peas / mange tout"], ["peas,green peas,frozen peas,sugar snap peas", "high", "Low FODMAP serve: small (a few tbsp) Monash Step 1 lists as high.", "Green peas"], ["celery", "high", "Low FODMAP serve: 10 g (1/4 stalk)", "Celery"], ["avocado,guacamole", "mod", "Low FODMAP serve: 60 g (newer Monash test; older value 30 g) Sources disagree; see uncertainty. Sources disagree, so check the Monash app.", "Avocado"], ["asparagus", "high", "Low FODMAP serve: about 1 spear", "Asparagus"], ["brussels sprouts", "mod", "Low FODMAP serve: about 2 sprouts Sources disagree, so check the Monash app.", "Brussels sprouts"], ["beetroot,beet,beets", "mod", "Low FODMAP serve: small (2 thin slices) Pickled beetroot is low.", "Beetroot, fresh"], ["pickled beetroot,pickled beets", "low", "Low FODMAP serve: 75 g", "Beetroot, pickled"], ["fennel,fennel bulb", "mod", "Low FODMAP serve: about 1/2 cup Sources disagree, so check the Monash app.", "Fennel bulb"], ["cauliflower", "high", "Low FODMAP serve: tiny only", "Cauliflower"], ["mushroom,mushrooms,button mushrooms,portobello,cremini,shiitake", "high", "Best avoided.", "Mushrooms, button/portobello"], ["oyster mushrooms", "low", "Low FODMAP serve: 75 g", "Mushrooms, oyster"], ["onion,onions,red onion,white onion,brown onion,yellow onion,shallot,onion powder,dried onion,french onion", "high", "Best avoided. Includes onion powder and dried onion.", "Onion (all: white, red, brown, shallot)"], ["garlic,garlic cloves,garlic powder,garlic salt,minced garlic", "high", "Best avoided. Garlic-infused oil is low (fructans don't dissolve in oil).", "Garlic"], ["spring onion,scallion,green onion,spring onion greens,scallion greens,green onion tops", "low", "Low FODMAP serve: 75 g White bulb is high.", "Spring onion / scallion, green tops"], ["leek,leek greens", "low", "Low FODMAP serve: small serve White bulb is high.", "Leek, green leaves"], ["chives", "low", "Low FODMAP serve: normal use Good onion substitute.", "Chives"], ["artichoke", "high", "Best avoided.", "Artichoke"], ["kimchi", "mod", "Low FODMAP serve: 50 g Often contains garlic.", "Kimchi"], ["banana,firm banana,unripe banana,green banana", "low", "Low FODMAP serve: 1 medium", "Banana, firm (unripe)"], ["ripe banana", "mod", "Low FODMAP serve: 35 g (1/3 medium)", "Banana, ripe"], ["blueberries,blueberry", "low", "Low FODMAP serve: 125 g (newer Monash test) Older sources say 20 berries.", "Blueberries"], ["strawberries,strawberry", "low", "Low FODMAP serve: 65 g (5 medium) Reduced after Monash retest.", "Strawberries"], ["raspberries,raspberry", "low", "Low FODMAP serve: about 60 g NHS sheet says 10 berries. Sources disagree, so check the Monash app.", "Raspberries"], ["grapes,green grapes", "mod", "Low FODMAP serve: 32 g (6 grapes) Reduced after Monash retest.", "Grapes, green seedless"], ["red grapes", "mod", "Low FODMAP serve: 28 g (6 grapes)", "Grapes, red seedless"], ["orange", "low", "Low FODMAP serve: 1 medium", "Orange"], ["mandarin,clementine,tangerine", "low", "Low FODMAP serve: 1-2 small", "Mandarin / clementine"], ["kiwi,kiwifruit", "low", "Low FODMAP serve: 2 small", "Kiwifruit"], ["pineapple", "low", "Low FODMAP serve: 1 cup", "Pineapple"], ["papaya", "low", "Low FODMAP serve: 1 cup", "Papaya"], ["passionfruit,passion fruit", "low", "Low FODMAP serve: 2 fruit", "Passionfruit"], ["cantaloupe,rockmelon", "low", "Low FODMAP serve: about 3/4 cup", "Cantaloupe / rockmelon"], ["honeydew,honeydew melon", "low", "Low FODMAP serve: about 1/2 cup Larger serves rise. Sources disagree, so check the Monash app.", "Honeydew melon"], ["lemon,lime,lemon juice,lime juice,lemon zest", "low", "Low FODMAP serve: normal use", "Lemon / lime (juice)"], ["rhubarb", "low", "Low FODMAP serve: normal serve", "Rhubarb"], ["grapefruit", "mod", "Low FODMAP serve: 80 g", "Grapefruit"], ["pomegranate", "mod", "Low FODMAP serve: 1/2 small fruit", "Pomegranate"], ["raisins", "mod", "Low FODMAP serve: 13 g (1 tbsp)", "Raisins"], ["apple,apples,apple sauce,applesauce", "high", "Low FODMAP serve: 20-25 g only Includes apple juice and apple concentrate.", "Apple (all types)"], ["pear", "high", "Best avoided.", "Pear"], ["mango", "high", "Low FODMAP serve: small only", "Mango"], ["watermelon", "high", "Best avoided.", "Watermelon"], ["cherries,cherry", "high", "Best avoided.", "Cherries"], ["peach", "high", "Low FODMAP serve: 30 g (1 wedge, yellow)", "Peach"], ["nectarine", "high", "Best avoided.", "Nectarine"], ["apricot,dried apricots", "high", "Best avoided. Dried apricots too.", "Apricot"], ["plum,prune,prunes", "high", "Best avoided.", "Plum / prune"], ["blackberries,blackberry", "high", "Best avoided.", "Blackberries"], ["dried fruit,dates,figs,mixed fruit", "high", "Best avoided. Small exceptions exist (e.g. raisins).", "Dried fruit (dates, figs, mixed)"], ["rice,white rice,brown rice,basmati,jasmine rice,arborio", "low", "Low FODMAP serve: 1 cup cooked", "Rice (white, brown)"], ["quinoa", "low", "Low FODMAP serve: 1 cup cooked", "Quinoa"], ["oats,rolled oats,oatmeal,porridge", "low", "Low FODMAP serve: about 1/2 cup dry (50 g) Larger serves rise.", "Oats, rolled"], ["gluten-free bread,gluten free bread,gf bread", "low", "Low FODMAP serve: 2 slices Check for inulin, chicory, apple, legume flours.", "Gluten-free bread"], ["spelt sourdough,sourdough spelt", "low", "Low FODMAP serve: 2 slices Traditional slow-ferment only.", "Sourdough, spelt (100%)"], ["sourdough,sourdough bread", "low", "Low FODMAP serve: 2 slices Traditional slow-ferment only; supermarket 'sourdough-style' may not count. Sources disagree, so check the Monash app.", "Sourdough, white wheat"], ["bread,white bread,wholemeal bread,whole wheat bread,wheat bread,toast,bagel,bagels,buns,rolls,breadcrumbs,flour tortilla,pita", "high", "Low FODMAP serve: 1 slice 1 slice (24 g) is low; 2 slices high.", "Wheat bread (white or wholemeal)"], ["rye,rye bread", "high", "Best avoided.", "Rye bread"], ["pasta,spaghetti,penne,fettuccine,macaroni,linguine,lasagne,lasagna,noodles,egg noodles,ramen", "mod", "Low FODMAP serve: 1/2 cup cooked Typical serve is high.", "Wheat pasta"], ["gluten-free pasta,gluten free pasta,gf pasta,rice pasta", "low", "Low FODMAP serve: 1 cup cooked Avoid lentil/chickpea pasta.", "Gluten-free pasta"], ["rice noodles,vermicelli,rice vermicelli", "low", "Low FODMAP serve: 1 cup cooked", "Rice noodles / vermicelli"], ["couscous", "high", "Best avoided. GF couscous is low.", "Couscous (wheat)"], ["barley", "high", "Best avoided.", "Barley"], ["corn tortilla,corn tortillas,tortilla chips,taco shells", "low", "Low FODMAP serve: 2 tortillas", "Corn tortillas"], ["polenta,cornmeal", "low", "Low FODMAP serve: 1 cup cooked", "Polenta / cornmeal"], ["buckwheat", "low", "Low FODMAP serve: normal serve", "Buckwheat"], ["popcorn", "low", "Low FODMAP serve: about 7 cups", "Popcorn (plain)"], ["corn flakes,cornflakes,cereal", "mod", "Low FODMAP serve: check brand Monash lists regular corn flakes high (often malt), GF corn flakes low. Sources disagree, so check the Monash app.", "Corn flakes"], ["muesli,granola", "high", "Low FODMAP serve: check label Usually wheat, dried fruit, honey.", "Muesli / granola"], ["rice cakes,rice crackers", "low", "Low FODMAP serve: normal serve", "Rice cakes / rice crackers"], ["potato chips,chips,crisps", "low", "Low FODMAP serve: normal serve Flavoured chips often contain onion/garlic.", "Potato chips (plain salted)"], ["meat,chicken,chicken breast,chicken thighs,beef,steak,ground beef,mince,pork,lamb,turkey,fish,salmon,tuna,cod,shrimp,prawns,seafood,scallops,crab", "low", "Marinated or processed meats need a label check.", "Plain meat, poultry, fish, seafood"], ["egg,eggs", "low", "", "Eggs"], ["sausage,sausages,bacon,ham,salami,deli meat,hot dog,pepperoni,chorizo", "mod", "Low FODMAP serve: check label Often contain onion, garlic, wheat.", "Sausages, deli meats"], ["tofu,firm tofu", "low", "Low FODMAP serve: normal serve", "Firm tofu"], ["silken tofu", "high", "Best avoided.", "Silken tofu"], ["tempeh", "low", "Low FODMAP serve: normal serve", "Tempeh"], ["lentils,canned lentils", "mod", "Low FODMAP serve: about 1/4 cup (46 g) Canning leaches GOS; dried/boiled are high.", "Lentils, canned (drained)"], ["chickpeas,canned chickpeas,garbanzo", "mod", "Low FODMAP serve: about 1/4 cup (42 g)", "Chickpeas, canned (drained)"], ["kidney beans,butter beans,haricot beans,baked beans,black beans,pinto beans,cannellini beans,refried beans,beans,hummus", "high", "Best avoided.", "Kidney, butter, haricot, baked beans"], ["edamame", "low", "Low FODMAP serve: about 1 cup", "Edamame"], ["peanuts,peanut", "low", "Low FODMAP serve: about 28 g (32 nuts)", "Peanuts"], ["peanut butter", "low", "Low FODMAP serve: 2 tbsp Check for honey or HFCS.", "Peanut butter"], ["walnuts", "low", "Low FODMAP serve: about 30 g (10 halves)", "Walnuts"], ["macadamia,macadamias", "low", "Low FODMAP serve: about 40 g (20 nuts)", "Macadamias"], ["pecans", "low", "Low FODMAP serve: about 20 g (10 halves)", "Pecans"], ["brazil nuts", "low", "Low FODMAP serve: small handful", "Brazil nuts"], ["almonds,almond", "mod", "Low FODMAP serve: 12 g (10 nuts)", "Almonds"], ["hazelnuts", "mod", "Low FODMAP serve: 10 nuts", "Hazelnuts"], ["cashews,cashew", "high", "Best avoided.", "Cashews"], ["pistachios,pistachio", "high", "Best avoided.", "Pistachios"], ["chia,chia seeds,pumpkin seeds,pepitas,sunflower seeds,sesame,sesame seeds,flax,flaxseed", "low", "Low FODMAP serve: 1-2 tbsp", "Seeds (chia, pumpkin, sunflower, sesame, flax)"], ["milk,whole milk,skim milk,cow's milk,2% milk,buttermilk,evaporated milk,condensed milk,half and half", "high", "Low FODMAP serve: about 50 ml (splash in tea/coffee)", "Milk, cow's (regular)"], ["lactose-free milk,lactose free milk", "low", "", "Lactose-free milk"], ["almond milk", "low", "Low FODMAP serve: 1 cup Check for inulin.", "Almond milk"], ["soy milk", "low", "Low FODMAP serve: 1 cup Soy milk from whole soybeans is high (GOS).", "Soy milk from soy protein"], ["rice milk", "low", "Low FODMAP serve: about 200 ml", "Rice milk"], ["oat milk", "mod", "Low FODMAP serve: small (under 1/4 cup) Monash Step 1 lists as high. Sources disagree, so check the Monash app.", "Oat milk"], ["yogurt,yoghurt,greek yogurt", "high", "Low FODMAP serve: about 2 tbsp", "Yogurt, regular cow's"], ["lactose-free yogurt,lactose free yogurt", "low", "Low FODMAP serve: normal serve", "Lactose-free yogurt"], ["coconut yogurt", "low", "Low FODMAP serve: normal serve Check for inulin.", "Coconut yogurt"], ["cheese,cheddar,parmesan,swiss cheese,mozzarella,gouda,colby,monterey jack,pecorino,gruyere", "low", "Low FODMAP serve: normal serve", "Hard / aged cheese (cheddar, parmesan, swiss, mozzarella)"], ["brie,camembert,feta,blue cheese,goat cheese,goat's cheese", "low", "Low FODMAP serve: normal serve", "Brie, camembert, feta, blue, goat's cheese"], ["cottage cheese,ricotta,cream cheese,mascarpone", "mod", "Low FODMAP serve: 2 tbsp", "Cottage cheese, ricotta, cream cheese, mascarpone"], ["processed cheese,cheese slices,american cheese,cheese spread", "high", "Best avoided.", "Processed cheese slices"], ["butter,ghee", "low", "", "Butter, ghee"], ["cream,sour cream,heavy cream,whipping cream", "low", "Low FODMAP serve: small amounts Sources disagree, so check the Monash app.", "Cream, sour cream"], ["ice cream", "high", "Low FODMAP serve: 1 scoop Lactose-free ice cream is low.", "Ice cream (dairy)"], ["garlic-infused oil,garlic infused oil,garlic oil,onion-infused oil,onion infused oil", "low", "Low FODMAP serve: 1 tbsp+ Strained oil only; not oil with pieces.", "Garlic-infused / onion-infused oil"], ["oil,olive oil,canola oil,vegetable oil,sunflower oil,sesame oil,coconut oil,avocado oil", "low", "", "Oils (olive, canola, etc.)"], ["soy sauce,tamari", "low", "Low FODMAP serve: 2 tbsp", "Soy sauce / tamari"], ["fish sauce,oyster sauce", "low", "Low FODMAP serve: 1 tbsp", "Fish sauce, oyster sauce"], ["mustard,mayonnaise,mayo,dijon", "low", "Low FODMAP serve: 1-2 tbsp Check mayo for garlic.", "Mustard, mayonnaise"], ["ketchup", "mod", "Low FODMAP serve: 1 tbsp Often contains onion; check label. Sources disagree, so check the Monash app.", "Ketchup"], ["vinegar,rice vinegar,white vinegar,wine vinegar", "low", "Low FODMAP serve: normal use", "Vinegar (white, rice, wine)"], ["balsamic,balsamic vinegar", "mod", "Low FODMAP serve: 1 tbsp", "Balsamic vinegar"], ["stock,broth,bouillon,stock cubes,chicken stock,beef stock,vegetable stock", "high", "Low FODMAP serve: check label Almost always onion/garlic; use certified low FODMAP stock.", "Stock / broth (regular)"], ["pasta sauce,marinara,salsa,gravy,bbq sauce,barbecue sauce", "high", "Low FODMAP serve: check label Usually onion/garlic.", "Pasta sauce, salsa, gravy (jarred)"], ["salt,pepper,black pepper,basil,oregano,thyme,rosemary,parsley,cilantro,coriander,dill,mint,cumin,paprika,turmeric,cinnamon,ginger,nutmeg,chili flakes,chilli,herbs,spices,vanilla", "low", "Low FODMAP serve: normal use Not garlic or onion powder.", "Herbs and most spices"], ["sugar,brown sugar,maple syrup", "low", "Low FODMAP serve: 2 tbsp maple", "Sugar (table, brown), maple syrup"], ["honey", "high", "Low FODMAP serve: 1 tsp", "Honey"], ["agave,high fructose corn syrup,high-fructose corn syrup,corn syrup", "high", "Best avoided.", "Agave, high-fructose corn syrup"], ["jam,jelly", "low", "Low FODMAP serve: 2 tbsp Check for fructose syrup or polyols.", "Jam (strawberry, raspberry)"], ["dark chocolate,cocoa", "low", "Low FODMAP serve: 30 g", "Dark chocolate"], ["milk chocolate,chocolate", "mod", "Low FODMAP serve: about 20-30 g", "Milk chocolate"], ["sorbitol,mannitol,xylitol,maltitol,isomalt,sugar-free gum", "high", "Best avoided. Sugar-free gum, mints, some protein bars.", "Sugar alcohols (sorbitol, mannitol, xylitol, maltitol, isomalt)"], ["coffee,espresso", "low", "Low FODMAP serve: 1-2 cups Milk choice matters.", "Coffee, black"], ["tea,green tea,peppermint tea,black tea", "low", "Low FODMAP serve: 1 cup Strong black, chai, chamomile, fennel teas are higher.", "Tea: black (weak), green, peppermint"], ["beer", "low", "Low FODMAP serve: 1 can (375 ml)", "Beer"], ["wine,red wine,white wine", "low", "Low FODMAP serve: 1 glass Dessert wine and rum are high (fructose).", "Wine (red, white, sparkling)"], ["apple juice,pear juice,mango juice,tropical juice", "high", "Best avoided.", "Apple, pear, mango or tropical juice"], ["orange juice", "mod", "Low FODMAP serve: about 125 ml Sources disagree, so check the Monash app.", "Orange juice"], ["flour,wheat flour,all-purpose flour,plain flour,self-raising flour", "high", "Wheat flour is high in fructans. Swap: a gluten-free flour blend.", ""], ["gluten-free flour,rice flour,cornstarch,corn starch,cornflour", "low", "", ""], ["crackers", "high", "Most crackers are wheat. Rice crackers are low.", ""], ["coconut milk", "mod", "Canned coconut milk is fine up to about 1/2 cup.", ""], ["chamomile,chai,fennel tea", "high", "", ""], ["rum", "high", "", ""], ["asafoetida", "low", "A pinch replaces onion. Check for wheat in the blend.", ""], ["wheat flour,malt,inulin,chicory root,fos,fructo-oligosaccharides,oligofructose,fructose,fructose syrup,glucose-fructose syrup,apple juice concentrate,pear juice concentrate,milk solids,milk powder,lactose,chickpea flour,lentil flour,pea protein,soy flour", "high", "Ingredient-label flag word.", ""], ["natural flavors,natural flavours,seasoning,whey", "mod", "Label check: this can hide garlic, onion or lactose.", ""]];
+const KEYS=[];GUIDE.forEach(([k,l,n,src])=>k.split(',').forEach(w=>w.trim()&&KEYS.push({w:w.trim(),l,n,src})));
+KEYS.sort((a,b)=>b.w.length-a.w.length);
+const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
+
+// ---------- storage ----------
+const KEY='pantrypal.v1';
+let S;
+const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false});
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+load();
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().trim();
+
+function fodOf(name){
+  const n=norm(name);
+  for(const k in S.fod){if(n===k||(' '+n+' ').includes(' '+k+' '))return{l:S.fod[k],n:'Your own setting.',mine:true,k}}
+  const hits=[];
+  for(const k of KEYS){const re=new RegExp('(^|[^a-z])('+k.w.replace(/[.*+?^${}()|[\]\\%]/g,'\\$&').replace(/[-]/g,'[- ]?')+'(?:e?s)?)(?=[^a-z]|$)','g');let m;while((m=re.exec(n))){const st=m.index+m[1].length;hits.push({...k,st,en:st+m[2].length})}}
+  const keep=hits.filter(h=>!hits.some(o=>o!==h&&o.st<=h.st&&o.en>=h.en&&(o.en-o.st)>(h.en-h.st)));
+  if(keep.length){const rank={low:0,mod:1,high:2};keep.sort((a,b)=>rank[b.l]-rank[a.l]);const t=keep[0];return{l:t.l,n:t.n,k:t.w,src:t.src}}
+  return{l:'unk',n:'Not in the built-in guide. Check the Monash FODMAP app, then set it yourself.'};
+}
+const dot=(name)=>{const f=fodOf(name);return `<button class="dot ${f.l}" data-fod="${esc(cleanName(name))}" aria-label="FODMAP ${LV[f.l]}">${LV[f.l]}</button>`};
+
+// ingredient parsing: "2 cups chopped spinach" -> {qty:"2 cups",name:"spinach"}
+const UNITS='cups?|c|tbsp|tablespoons?|tsp|teaspoons?|g|grams?|kg|oz|ounces?|lbs?|pounds?|ml|l|litres?|liters?|cloves?|cans?|tins?|pinch|handful|bunch(?:es)?|slices?|pieces?|packs?|packets?|jars?|bags?|heads?|sprigs?|stalks?|small|medium|large';
+function parseIng(line){
+  const m=String(line).trim().match(new RegExp('^((?:[\\d\\/.\\u00bc-\\u00be\\u2150-\\u215e]+\\s*(?:-\\s*[\\d\\/.]+)?\\s*)?(?:(?:'+UNITS+')\\.?\\s+(?:of\\s+)?)?)(.*)$','i'));
+  let qty=(m?m[1]:'').trim(),name=(m?m[2]:line).trim();
+  return{qty,name:cleanName(name)};
+}
+function cleanName(s){return String(s).replace(/\(.*?\)/g,'').split(',')[0].replace(/\b(chopped|diced|sliced|minced|fresh|freshly|grated|finely|roughly|to taste|optional)\b/gi,'').replace(/\s+/g,' ').trim()}
+function haveIt(name){
+  const n=norm(cleanName(name));
+  const st=w=>w.replace(/(es|s)$/,'');const W=x=>norm(x).split(/[^a-z]+/).filter(w=>w.length>1).map(st);
+  const nw=W(n);if(!nw.length)return null;
+  return S.inv.find(i=>{const aw=W(i.name);if(!aw.length)return false;return aw.every(w=>nw.includes(w))||nw.every(w=>aw.includes(w))});
+}
+const LOCS=['Fridge','Freezer','Pantry'];
+const FRIDGE=/milk|cheese|yog|butter|egg|chicken|beef|pork|lamb|turkey|fish|salmon|tuna|shrimp|bacon|sausage|tofu|spinach|lettuce|kale|berr|cucumber|zucchini|pepper|carrot|celery|herb|parsley|cilantro|chives|cream|juice|grapes|kiwi|broccoli|green beans|tomato/i;
+const guessLoc=n=>/frozen|ice cream/i.test(n)?'Freezer':FRIDGE.test(n)?'Fridge':'Pantry';
+
+// qty helpers: leading number can be stepped
+function stepQty(q,d){const m=String(q||'').match(/^(\d+(?:\.\d+)?)(.*)$/);if(!m)return d>0?'2':'0';let v=Math.max(0,+m[1]+d);return(Number.isInteger(v)?v:v.toFixed(1))+m[2]}
+const qtyNum=q=>{const m=String(q||'').match(/^(\d+(?:\.\d+)?)/);return m?+m[1]:null};
+
+// dates: local today
+function today(){const d=new Date();d.setHours(0,0,0,0);return d}
+function daysTo(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)}
+function addDays(n){const d=today();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function expTag(s){const n=daysTo(s);if(n===null)return'';if(n<0)return`<span class="exp bad">Expired</span>`;if(n===0)return`<span class="exp bad">Use today</span>`;if(n<=3)return`<span class="exp soon">${n} day${n>1?'s':''} left</span>`;const[y,m,d]=s.split('-').map(Number);return`<span class="exp" style="color:var(--mute)">Use by ${new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span>`}
+
+// ---------- sample data (first run only) ----------
+if(!S.seeded){
+  S.seeded=true;S.sample=true;
+  S.list=[['Lactose-free milk','1 carton'],['Bananas','6'],['Spinach','1 bag'],['Gluten-free pasta','1 box'],['Garlic-infused oil','1 bottle']].map(([name,qty])=>({id:uid(),name,qty,done:false}));
+  S.inv=[['Chicken thighs','4','Fridge',2],['Eggs','10','Fridge',12],['Cheddar','1 block','Fridge',20],['Carrots','5','Fridge',9],['Rice','1 bag','Pantry',null],['Canned tomatoes','2 cans','Pantry',300],['Olive oil','1 bottle','Pantry',null],['Frozen blueberries','1 bag','Freezer',90],['Lemons','2','Fridge',-1]].map(([name,qty,loc,d])=>({id:uid(),name,qty,loc,exp:d===null?'':addDays(d)}));
+  S.recipes=[
+   {id:uid(),name:'Lemon herb chicken with rice',serves:'4',ingredients:['4 chicken thighs','1 cup rice','2 tbsp garlic-infused oil','1 lemon','2 carrots','1 handful parsley','salt and pepper'],steps:['Cook the rice.','Rub the chicken with oil, lemon zest, salt and pepper.','Pan-fry 6 to 7 minutes a side until cooked through.','Roast or steam the carrots while the chicken cooks.','Squeeze lemon over everything and scatter parsley.'],notes:''},
+   {id:uid(),name:'Weeknight tomato pasta',serves:'3',ingredients:['300 g pasta','1 can canned tomatoes','2 cloves garlic','1 onion','1 handful basil','50 g parmesan'],steps:['Soften the onion and garlic in olive oil.','Add tomatoes and simmer 15 minutes.','Cook pasta, toss with sauce, basil and parmesan.'],notes:'Not low FODMAP as written. Tap the flags for swaps.'}];
+  save();
+}
+
+// ---------- undo + toast ----------
+let undoSnap=null,toastT;
+function toast(msg,undoable){const t=$('#toast');$('#toastMsg').textContent=msg;$('#undo').classList.toggle('hidden',!undoable);t.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hidden'),undoable?6000:2500)}
+function snap(){undoSnap=JSON.stringify(S)}
+function $(q){return document.querySelector(q)}
+$('#undo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save();render();$('#toast').classList.add('hidden')}};
+
+// ---------- sheets ----------
+function sheet(title,html,onMount){
+  $('#sheet').innerHTML=`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h3>${esc(title)}</h3><button class="ghost" data-close>Close</button></div>${html}</div></div>`;
+  const bg=$('#sheet .sheet-bg');bg.onclick=e=>{if(e.target===bg||e.target.closest('[data-close]'))closeSheet()};
+  onMount&&onMount($('#sheet .sheet'));
+}
+const closeSheet=()=>{$('#sheet').innerHTML=''};
+
+// keep a search box alive while results re-render (iOS keeps the keyboard up)
+function shell(inputId,head,body){if(!document.getElementById(inputId)){$('#view').innerHTML=head+'<div id="res"></div>'}$('#res').innerHTML=body}
+// ---------- tabs ----------
+let tab=(location.hash||'').slice(1);if(!['list','kitchen','recipes','fodmap'].includes(tab))tab='list';
+let locF='All',q='',fq='';
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;try{history.replaceState(null,'','#'+tab)}catch(e){}render();window.scrollTo(0,0)});
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('#ttl').textContent={list:'Grocery list',kitchen:'Kitchen',recipes:'Recipes',fodmap:'FODMAP guide'}[tab];
+  ({list:vList,kitchen:vKitchen,recipes:vRecipes,fodmap:vFod})[tab]();
+}
+
+// ---------- LIST ----------
+function vList(){
+  const open=S.list.filter(i=>!i.done),done=S.list.filter(i=>i.done);
+  const row=i=>`<div class="row ${i.done?'done':''}" data-id="${i.id}"><button class="chk" data-act="tog" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.name)}"></button><div class="main" data-act="edit"><div class="nm">${esc(i.name)}</div>${i.qty?`<div class="sub">${esc(i.qty)}</div>`:''}</div>${dot(i.name)}</div>`;
+  $('#view').innerHTML=`
+  <form class="add" id="addF"><input id="addI" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done" aria-label="New list item"><button class="pri" aria-label="Add">Add</button></form>
+  ${S.sample?`<p class="note">Sample items are loaded so you can try things out. Clear them in Settings (gear, top right).</p>`:''}
+  ${open.length?`<div class="card">${open.map(row).join('')}</div>`:`<div class="empty">${S.list.length?'Everything is checked off.':'Your list is empty. Add items above, or add a recipe’s missing ingredients.'}</div>`}
+  ${done.length?`<div class="bar"><button class="pri" id="putAway">Put away ${done.length}</button><button id="clrDone">Clear checked</button></div><div class="card"><h2>In the cart</h2>${done.map(row).join('')}</div>`:''}`;
+  $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;addToList(v);save();render();$('#addI').focus()};
+  bindRows(S.list,{tog:i=>{i.done=!i.done;save();render()},edit:editListItem});
+  if(done.length){$('#putAway').onclick=putAway;$('#clrDone').onclick=()=>{snap();S.list=S.list.filter(i=>!i.done);save();render();toast('Checked items cleared',true)}}
+}
+function addToList(line,qtyOverride){const p=parseIng(line);const name=p.name?p.name.charAt(0).toUpperCase()+p.name.slice(1):line;
+  const ex=S.list.find(i=>!i.done&&norm(i.name)===norm(name));if(ex)return false;S.list.push({id:uid(),name,qty:qtyOverride??p.qty,done:false});return true}
+function bindRows(arr,acts){$('#view').querySelectorAll('[data-act]').forEach(el=>el.onclick=e=>{const id=el.closest('[data-id]').dataset.id;const it=arr.find(x=>x.id===id);it&&acts[el.dataset.act]&&acts[el.dataset.act](it,e)})}
+function editListItem(it){
+  sheet('Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}"><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}" placeholder="e.g. 2, 1 bag, 500 g"><div class="bar"><button class="pri">Save</button><button type="button" class="acc" id="del">Delete</button></div></form>`,s=>{
+    s.querySelector('#ef').onsubmit=e=>{e.preventDefault();it.name=s.querySelector('#en').value.trim()||it.name;it.qty=s.querySelector('#eq').value.trim();save();closeSheet();render()};
+    s.querySelector('#del').onclick=()=>{snap();S.list=S.list.filter(x=>x!==it);save();closeSheet();render();toast('Item deleted',true)};
+  });
+}
+function putAway(){
+  const done=S.list.filter(i=>i.done);
+  sheet('Put away',`<p class="note">Choose where each item goes. Use-by dates are optional.</p><form id="pf">${done.map(i=>`<div class="card" style="padding:4px 14px 12px"><div class="nm" style="font-size:17px;padding-top:8px"><b>${esc(i.name)}</b> ${i.qty?`<span class="sub">${esc(i.qty)}</span>`:''}</div><div class="grid2"><div><label for="l_${i.id}">Where</label><select id="l_${i.id}">${LOCS.map(l=>`<option ${l===guessLoc(i.name)?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="x_${i.id}">Use by</label><input type="date" id="x_${i.id}"></div></div></div>`).join('')}<button class="pri" style="width:100%">Move to kitchen</button></form>`,s=>{
+    s.querySelector('#pf').onsubmit=e=>{e.preventDefault();snap();
+      done.forEach(i=>{const loc=s.querySelector('#l_'+i.id).value,exp=s.querySelector('#x_'+i.id).value;
+        const ex=S.inv.find(v=>norm(v.name)===norm(i.name)&&v.loc===loc);
+        if(ex){const a=qtyNum(ex.qty),b=qtyNum(i.qty);const ua=String(ex.qty).replace(/^[\d.]+/,'').trim(),ub=String(i.qty).replace(/^[\d.]+/,'').trim();ex.qty=(a!==null&&b!==null&&ua===ub)?(a+b)+(ua?' '+ua:''):(i.qty||ex.qty);if(exp)ex.exp=exp}
+        else S.inv.push({id:uid(),name:i.name,qty:i.qty||'1',loc,exp});});
+      S.list=S.list.filter(i=>!i.done);save();closeSheet();render();toast(`${done.length} item${done.length>1?'s':''} moved to your kitchen`,true)};
+  });
+}
+
+// ---------- KITCHEN ----------
+function vKitchen(){
+  const items=S.inv.filter(i=>(locF==='All'||i.loc===locF)&&(!q||norm(i.name).includes(norm(q))))
+    .sort((a,b)=>(a.exp?daysTo(a.exp):1e9)-(b.exp?daysTo(b.exp):1e9)||a.name.localeCompare(b.name));
+  const soon=S.inv.filter(i=>i.exp&&daysTo(i.exp)<=3);
+  const groups=locF==='All'?LOCS:[locF];
+  shell('kq',`<div class="add"><input id="kq" type="search" placeholder="Search your kitchen" aria-label="Search kitchen"><button class="pri" id="kAdd">Add</button></div>`,`
+  <div class="seg" role="group" aria-label="Filter by place">${['All',...LOCS].map(l=>`<button aria-pressed="${l===locF}" data-loc="${l}">${l} <span style="opacity:.7">${l==='All'?S.inv.length:S.inv.filter(i=>i.loc===l).length}</span></button>`).join('')}</div>
+  ${soon.length&&locF==='All'&&!q?`<div class="warn"><b>Use soon:</b> ${soon.map(i=>esc(i.name)).join(', ')}</div>`:''}
+  ${items.length?groups.map(g=>{const gi=items.filter(i=>i.loc===g);return gi.length?`<div class="card"><h2>${g}</h2>${gi.map(i=>`<div class="row" data-id="${i.id}"><div class="main" data-act="edit"><div class="nm">${esc(i.name)}</div><div class="sub">${expTag(i.exp)}</div></div>${dot(i.name)}<div class="qty"><button data-act="dec" aria-label="Less ${esc(i.name)}">−</button><span>${esc(i.qty)}</span><button data-act="inc" aria-label="More ${esc(i.name)}">+</button></div></div>`).join('')}</div>`:''}).join(''):`<div class="empty">${q?'Nothing matches.':'Nothing here yet. Check items off your list and tap “Put away”, or tap Add.'}</div>`}`);
+  $('#view').querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{locF=b.dataset.loc;render()});
+  const kq=$('#kq');if(document.activeElement!==kq)kq.value=q;kq.oninput=()=>{q=kq.value;render()};
+  $('#kAdd').onclick=()=>editInv(null);
+  bindRows(S.inv,{edit:editInv,inc:i=>{i.qty=stepQty(i.qty,1);save();render()},dec:i=>{const n=stepQty(i.qty,-1);if(qtyNum(n)===0)usedUp(i);else{i.qty=n;save();render()}}});
+}
+function usedUp(i){snap();S.inv=S.inv.filter(x=>x!==i);const added=addToList(i.name,'');save();render();toast(`${i.name} used up${added?', added to list':''}`,true)}
+function editInv(it){
+  const n=!it;it=it||{name:'',qty:'1',loc:locF==='All'?'Fridge':locF,exp:''};
+  sheet(n?'Add to kitchen':'Edit item',`<form id="ef"><label for="en">Item</label><input id="en" value="${esc(it.name)}" required><div class="grid2"><div><label for="eq">Amount</label><input id="eq" value="${esc(it.qty)}"></div><div><label for="el">Where</label><select id="el">${LOCS.map(l=>`<option ${l===it.loc?'selected':''}>${l}</option>`).join('')}</select></div></div><label for="ex">Use by (optional)</label><input type="date" id="ex" value="${esc(it.exp)}"><div class="bar" style="margin-top:6px">${[3,7,14].map(d=>`<button type="button" class="sm" data-d="${d}">+${d} days</button>`).join('')}<button type="button" class="sm" data-d="">No date</button></div><div class="bar"><button class="pri">Save</button>${n?'':'<button type="button" id="used">Used up</button><button type="button" class="acc" id="del">Delete</button>'}</div></form>`,s=>{
+    s.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{s.querySelector('#ex').value=b.dataset.d?addDays(+b.dataset.d):''});
+    s.querySelector('#ef').onsubmit=e=>{e.preventDefault();const name=s.querySelector('#en').value.trim();if(!name)return;
+      Object.assign(it,{name,qty:s.querySelector('#eq').value.trim(),loc:s.querySelector('#el').value,exp:s.querySelector('#ex').value});
+      if(n){it.id=uid();S.inv.push(it)}save();closeSheet();render()};
+    if(!n){s.querySelector('#del').onclick=()=>{snap();S.inv=S.inv.filter(x=>x!==it);save();closeSheet();render();toast('Item deleted',true)};
+      s.querySelector('#used').onclick=()=>{closeSheet();usedUp(it)}}
+  });
+}
+
+// ---------- RECIPES ----------
+let rq='';
+function vRecipes(){
+  const rs=S.recipes.filter(r=>!rq||norm(r.name+' '+r.ingredients.join(' ')).includes(norm(rq))).sort((a,b)=>a.name.localeCompare(b.name));
+  shell('rq',`<div class="add"><input id="rq" type="search" placeholder="Search recipes or ingredients" aria-label="Search recipes"><button class="pri" id="rAdd">New</button></div>`,`
+  ${rs.length?rs.map(r=>{const ing=r.ingredients.map(parseIng);const miss=ing.filter(x=>!haveIt(x.name)).length;const hi=ing.filter(x=>fodOf(x.name).l==='high').length;
+   return`<button class="rc" data-r="${r.id}"><b>${esc(r.name)}</b><span>${miss?`Missing ${miss} of ${ing.length}`:'You have everything'} · ${hi?`<span style="color:var(--high);font-weight:600">${hi} high FODMAP</span>`:'<span style="color:var(--low);font-weight:600">No high FODMAP flags</span>'}</span></button>`}).join(''):`<div class="empty">${rq?'No recipes match.':'No recipes yet. Tap New to add one.'}</div>`}`);
+  const r=$('#rq');if(document.activeElement!==r)r.value=rq;r.oninput=()=>{rq=r.value;render()};
+  $('#rAdd').onclick=()=>editRecipe(null);
+  $('#view').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>showRecipe(S.recipes.find(x=>x.id===b.dataset.r)));
+}
+function showRecipe(r){
+  const ing=r.ingredients.map(l=>({line:l,...parseIng(l)}));
+  const miss=ing.filter(x=>!haveIt(x.name));const hi=ing.filter(x=>fodOf(x.name).l==='high');
+  sheet(r.name,`${r.serves?`<p class="note">Serves ${esc(r.serves)}</p>`:''}
+  ${hi.length?`<div class="warn"><b>High FODMAP for her</b>${hi.map(x=>`<div style="margin-top:6px"><b>${esc(x.name)}</b>${fodOf(x.name).n?`: ${esc(fodOf(x.name).n)}`:''}</div>`).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide. Check anything marked Unknown.</div>`}
+  <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`:'<span style="color:var(--acc)">Not in your kitchen</span>'}</div></div>${dot(x.name)}</div>`}).join('')}</div>
+  ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
+  <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}</div>
+  <div class="bar"><button id="edR">Edit</button><button class="acc" id="delR">Delete</button></div>`,s=>{
+    const am=s.querySelector('#addMiss');if(am)am.onclick=()=>{let n=0;miss.forEach(x=>{if(addToList(x.line))n++});save();closeSheet();render();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')};
+    s.querySelector('#edR').onclick=()=>editRecipe(r);
+    s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
+    bindDots(s);
+  });
+}
+function editRecipe(r){
+  const n=!r;r=r||{name:'',serves:'',ingredients:[],steps:[],notes:''};
+  sheet(n?'New recipe':'Edit recipe',`<form id="rf"><label for="rn">Name</label><input id="rn" value="${esc(r.name)}" required><label for="rs">Serves</label><input id="rs" value="${esc(r.serves)}" inputmode="numeric"><label for="ri">Ingredients, one per line</label><textarea id="ri" placeholder="2 chicken breasts&#10;1 cup rice&#10;1 lemon">${esc(r.ingredients.join('\n'))}</textarea><label for="rt">Steps, one per line</label><textarea id="rt">${esc(r.steps.join('\n'))}</textarea><label for="rno">Notes</label><input id="rno" value="${esc(r.notes)}"><div class="bar"><button class="pri">Save recipe</button></div></form>`,s=>{
+    s.querySelector('#rf').onsubmit=e=>{e.preventDefault();const lines=id=>s.querySelector(id).value.split('\n').map(x=>x.replace(/^\s*(\d+[.)]|[-*•])\s*/,'').trim()).filter(Boolean);
+      Object.assign(r,{name:s.querySelector('#rn').value.trim(),serves:s.querySelector('#rs').value.trim(),ingredients:lines('#ri'),steps:lines('#rt'),notes:s.querySelector('#rno').value.trim()});
+      if(!r.name)return;if(n){r.id=uid();S.recipes.push(r)}save();render();showRecipe(r)};
+  });
+}
+
+// ---------- FODMAP ----------
+function vFod(){
+  const mine=Object.entries(S.fod);
+  const res=fq?fodOf(fq):null;
+  shell('fq',`<div class="add"><input id="fq" type="search" placeholder="Look up a food, e.g. avocado" aria-label="Look up a food"></div>`,`
+  ${res?`<div class="card" style="padding:14px"><div style="display:flex;align-items:center;gap:10px"><b style="flex:1;font-size:20px">${esc(fq)}</b>${dot(fq)}</div>${res.n?`<p class="note">${esc(res.n)}</p>`:''}<p class="note">Tap the label to set how it works for your household.</p></div>`:''}
+  ${mine.length?`<div class="card"><h2>Your own settings</h2>${mine.map(([k,l])=>`<div class="row"><div class="main"><div class="nm">${esc(k)}</div></div>${dot(k)}</div>`).join('')}</div>`:''}
+  <div class="card" style="padding:4px 14px 12px"><h2 style="padding-left:0">How the flags work</h2>
+  <p style="margin:6px 0"><span class="dot low">Low</span> fine in normal portions &nbsp; <span class="dot mod">Watch portion</span> OK in small amounts &nbsp; <span class="dot high">High</span> avoid or swap &nbsp; <span class="dot unk">Unknown</span> not in the guide</p>
+  <p class="note">The guide built into the app rates 156 common foods for a typical meal, with serving notes. It is a starting point, not official data. The Monash University FODMAP app is the most reliable source. If a food works differently for her, tap its label anywhere in the app and set it; your setting wins everywhere.</p></div>
+  <div class="card" style="padding:4px 14px 12px"><h2 style="padding-left:0">Common swaps</h2><ul style="margin:6px 0;padding-left:20px"><li>Garlic → garlic-infused oil</li><li>Onion → chives, scallion greens, or a pinch of asafoetida</li><li>Milk → lactose-free milk</li><li>Wheat pasta or bread → gluten-free, or spelt sourdough</li><li>Honey → maple syrup</li><li>Apple → orange, kiwi, or firm banana</li></ul></div>`);
+  const f=$('#fq');if(document.activeElement!==f)f.value=fq;f.oninput=()=>{fq=f.value.trim();render()};
+}
+function fodSheet(name){
+  const k=norm(name),f=fodOf(name);
+  sheet(name,`<p><span class="dot ${f.l}">${LV[f.l]}</span>${f.src?` <span class="note">Guide entry: ${esc(f.src)}</span>`:''}</p>${f.n?`<p class="note">${esc(f.n)}</p>`:''}<label>How does it work for her?</label><div class="bar">${['low','mod','high'].map(l=>`<button class="sm" data-set="${l}" ${S.fod[k]===l?'style="outline:3px solid var(--brand)"':''}>${LV[l]}</button>`).join('')}</div>${S.fod[k]?`<button class="ghost" id="reset">Go back to the built-in guide</button>`:''}`,s=>{
+    s.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{S.fod[k]=b.dataset.set;save();closeSheet();render();toast('Saved for '+name)});
+    const r=s.querySelector('#reset');if(r)r.onclick=()=>{delete S.fod[k];save();closeSheet();render()};
+  });
+}
+function bindDots(root){root.querySelectorAll('[data-fod]').forEach(b=>b.onclick=e=>{e.stopPropagation();fodSheet(b.dataset.fod)})}
+new MutationObserver(()=>bindDots($('#view'))).observe($('#view'),{childList:true,subtree:true});
+
+// ---------- settings / backup ----------
+$('#gear').onclick=()=>{
+  sheet('Settings',`<p class="note">Everything is saved on this phone only. To move it to another phone, copy the backup here and paste it there.</p>
+  <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
+  <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button>
+  ${S.sample?`<div class="card" style="padding:12px 14px;margin-top:14px"><b>Sample data</b><p class="note">The starting items and two recipes are examples.</p><button class="acc" id="clr" style="width:100%">Clear samples and start fresh</button></div>`:''}`,s=>{
+    const bk=s.querySelector('#bk');
+    s.querySelector('#cp').onclick=async()=>{const t=JSON.stringify(S);bk.value=t;bk.classList.remove('hidden');try{await navigator.clipboard.writeText(t);toast('Backup copied')}catch(e){bk.select();toast('Select the text and copy it')}};
+    s.querySelector('#im').onclick=()=>{bk.value='';bk.classList.remove('hidden');s.querySelector('#doIm').classList.remove('hidden');bk.focus()};
+    s.querySelector('#doIm').onclick=()=>{try{const d=JSON.parse(bk.value);if(!Array.isArray(d.list)||!Array.isArray(d.inv))throw 0;snap();S=Object.assign(fresh(),d);save();closeSheet();render();toast('Backup loaded',true)}catch(e){toast('That does not look like a backup')}};
+    const c=s.querySelector('#clr');if(c)c.onclick=()=>{snap();S=fresh();S.seeded=true;save();closeSheet();render();toast('Started fresh',true)};
+  });
+};
+
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
