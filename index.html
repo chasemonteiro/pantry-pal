@@ -26,7 +26,9 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
-html{background:var(--card)}
+html{background:var(--card);touch-action:manipulation;-webkit-text-size-adjust:100%}
+button,a,input,select,textarea,label{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
 body{display:flex;flex-direction:column;position:relative;overflow:hidden;height:var(--app-h,100%)}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
 header{flex:none;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;z-index:5;display:flex;align-items:center;gap:10px}
@@ -47,6 +49,9 @@ button.sm{min-height:36px;padding:0 10px;font-size:14px}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7fb894;outline-offset:2px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
 textarea{min-height:120px;resize:vertical}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:44px;text-align:left;line-height:26px}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{margin:0}
 label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .add{display:flex;gap:8px;margin:4px 0 12px}
 .add input{flex:1}
@@ -116,7 +121,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='4 (Dec 6)';
+const APP_VERSION='5 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
