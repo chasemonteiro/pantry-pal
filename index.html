@@ -34,14 +34,14 @@ html,body{margin:0;height:100%;overscroll-behavior:none}
 html{background:var(--card);touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a,input,select,textarea,label{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none}
-body{display:flex;flex-direction:column;position:relative;overflow:hidden;height:var(--app-h,100%)}
+body{display:flex;flex-direction:column;position:fixed;inset:0;overflow:hidden;height:auto}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 header{flex:none;background:var(--bg);color:var(--ink);padding:calc(env(safe-area-inset-top) + 30px) max(18px,calc((100% - 720px)/2)) 6px;z-index:5;display:flex;align-items:center;gap:10px}
 header h1{font-family:var(--serif);font-size:30px;font-weight:700;line-height:1.1;margin:0;flex:1}
 #eyebrow[hidden]{display:none}#eyebrow{display:block;font-family:Inter,sans-serif;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brown);margin-bottom:2px}
 header button{background:var(--card);color:var(--ink);border:1px solid var(--line)!important;width:44px;padding:0}
-main{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:touch;padding:12px max(14px,calc((100% - 720px)/2)) 44px}
-nav{flex:none;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:touch;padding:12px max(14px,calc((100% - 720px)/2)) 44px}
+nav{flex:none;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding-bottom:max(6px,env(safe-area-inset-bottom));z-index:6}
 nav button{background:none;border-radius:0;flex-direction:column;gap:3px;font-size:12px;font-weight:500;color:var(--mute);padding:8px 0 6px;min-height:58px}
 nav .home{overflow:visible}nav .home .disc{width:58px;height:58px;border-radius:50%;background:var(--brand2);color:var(--ink);display:flex;align-items:center;justify-content:center;margin-top:-22px;box-shadow:0 0 0 5px var(--bg)}
 nav .home[aria-current=page] .disc{background:light-dark(#2B2118,var(--honey));color:light-dark(var(--honey),#2B2118);box-shadow:0 0 0 5px var(--bg),0 4px 12px rgba(43,33,24,.28)}
@@ -223,7 +223,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='18 (Dec 6)';
+const APP_VERSION='19 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -393,7 +393,7 @@ function vHome(){
   const tag=g?(g.hi.length?`<p class="tag warn">${g.hi.length} HIGH FODMAP · TAP FOR SWAPS</p>`:g.miss.length?`<p class="tag">LOW FODMAP · MISSING ${g.miss.length}</p>`:`<p class="tag">FROM WHAT YOU HAVE · LOW FODMAP</p>`):'';
   const sub=g?(g.used.length?`Uses ${g.used.map(v=>esc(v.name.toLowerCase())).join(' and ')} before ${g.used.length>1?'they expire':'it expires'}`:g.miss.length?`Need ${g.miss.map(x=>esc(x.name)).slice(0,3).join(', ')}`:'You have everything'):'';
   $('#view').innerHTML=`
-  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}<span class="ribbon">${(()=>{const h=new Date().getHours();return h>=5&&h<11?'This morning':h>=11&&h<15?'For lunch':'Tonight'})()}</span></div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
+  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}<span class="ribbon">${({Breakfast:'This morning',Lunch:'For lunch',Dinner:'Tonight'})[mealNow()]}</span></div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
    :`<div class="dinner"><div class="in">${emptyState('book','No recipes yet','Add a few favorites and this spot will suggest one each night.')}<div class="btns"><button class="pri" id="newR">Add a recipe</button></div></div></div>`}
   ${littleThings()}
   <div class="sec"><h3>Grocery list${open.length?` · ${open.length}`:''}</h3><button data-go="list">Open</button></div>
@@ -776,7 +776,7 @@ $('#gear').onclick=()=>{
   });
 };
 
-function fitHeight(){const sa=window.navigator.standalone===true;const h=Math.max(window.innerHeight,document.documentElement.clientHeight,sa&&window.matchMedia('(orientation: portrait)').matches?screen.height:0);document.documentElement.style.setProperty('--app-h',h+'px')}
+function fitHeight(){/* body is position:fixed;inset:0, so it always matches the real screen */}
 fitHeight();window.addEventListener('resize',fitHeight);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
