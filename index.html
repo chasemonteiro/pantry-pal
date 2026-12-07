@@ -120,6 +120,17 @@ h2.hh{font-family:var(--serif);font-size:30px;line-height:1.1;margin:0 0 14px}
 .soon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .soon button{display:block;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:0}
 .soon b{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.dinner .cvr{position:relative}.ribbon{position:absolute;left:12px;top:12px;background:var(--honey);color:#2B2118;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.little{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.lt{display:flex;align-items:center;justify-content:flex-start;gap:12px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:64px;color:var(--ink);font:inherit}
+.lt b{display:block;font-size:16px;font-weight:600;line-height:1.3}.lt .note{display:block;margin:2px 0 0;font-size:14px}
+.lt .lab{display:block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brown);margin-bottom:2px}
+.lt .ic{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center}.lt .ic svg{width:22px;height:22px}
+.ic.leaf{background:light-dark(#E3EED9,#24331F);color:light-dark(#2E6B3A,#8FD19E)}.ic.leaf svg{transform-origin:50% 90%;animation:sway 4s ease-in-out infinite}
+.ic.winter{background:light-dark(#E1ECF4,#1E2A33);color:light-dark(#3D6A8A,#9CC3DE)}.ic.winter svg{animation:spin 18s linear infinite}
+.ic.spring{background:light-dark(#E3EED9,#24331F);color:light-dark(#2E6B3A,#8FD19E)}.ic.summer{background:light-dark(#FBEBC8,#3A2E14);color:light-dark(#9A6510,#F2C14E)}.ic.fall{background:light-dark(#F6D9C6,#3A2418);color:light-dark(#B4532A,#E8A27E)}
+.avs{display:flex;flex:none}.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--honey);color:#2B2118;font-weight:700;border:2px solid var(--card);margin-left:-8px}.av:first-child{margin-left:0}
+@keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}@keyframes spin{to{transform:rotate(360deg)}}
 .peek{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 14px 14px}
 .peek p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .qa{display:flex;gap:8px}.qa input{flex:1;background:var(--soft);border-color:transparent}
@@ -212,7 +223,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='16 (Dec 6)';
+const APP_VERSION='17 (Dec 6)';
 const DEFAULT_STAPLES='salt, pepper, black pepper, water, ice, tap water, boiling water, cold water, warm water';
 const fresh=()=>({list:[],inv:[],recipes:[],fod:{},seeded:false,staples:DEFAULT_STAPLES});
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))||fresh()}catch(e){S=fresh()}}
@@ -364,6 +375,17 @@ function suggestions(){
     return{r,miss,hi,used,score:hi.length*1000+off*500+miss.length*10-used.length*3}}).sort((a,b)=>a.score-b.score||a.r.name.localeCompare(b.r.name));
 }
 let idea=0;
+const SEASON=[[[11,0,1],'winter','Oranges, mandarins, kiwi, kale, parsnips and carrots'],[[2,3,4],'spring','Spinach, strawberries, radishes, arugula and bok choy'],[[5,6,7],'summer','Zucchini, tomatoes, blueberries, green beans and cucumber'],[[8,9,10],'fall','Kabocha squash, parsnips, kale, eggplant and carrots']];
+const SEASON_ART={winter:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/>',spring:'<path d="M12 21v-9"/><path d="M12 12c0-4 3-7 8-7 0 5-3 8-8 7z"/><path d="M12 14c0-3-2-5-6-5 0 4 2 6 6 5z"/>',summer:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',fall:'<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15z"/><path d="M5 19l9-9"/>'};
+function dayNum(){const d=today();return Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)}
+function swapOfDay(){const L=GUIDE.filter(g=>g[1]==='high'&&g[3]&&SWAP[g[3]]);if(!L.length)return null;const g=L[(dayNum()*7)%L.length];return{from:g[3].replace(/\s*\(.*?\)/g,''),to:SWAP[g[3]],k:g[0].split(',')[0]}}
+function littleThings(){const m=new Date().getMonth();const se=SEASON.find(x=>x[0].includes(m));const sw=swapOfDay();
+  const others={};S.list.filter(i=>!i.done&&i.by&&i.by!==meName()).forEach(i=>others[i.by]=(others[i.by]||0)+1);
+  const who=Object.entries(others);const ini=n=>esc(String(n).trim().charAt(0).toUpperCase());
+  return`<div class="little">
+  ${who.length?`<button class="lt" data-go="list"><span class="avs">${who.slice(0,3).map(([n])=>`<span class="av">${ini(n)}</span>`).join('')}</span><span><b>${who.map(([n,c])=>`${esc(n)} added ${c} thing${c>1?'s':''}`).join(', ')}</b><span class="note">to the grocery list</span></span></button>`:''}
+  ${sw?`<button class="lt" id="swd"><span class="ic leaf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-9 4 0 8 2 8 6 0-6 3-10 8-12 0 9-3 15-8 15z"/></svg></span><span><span class="lab">Swap of the day</span><b>${esc(sw.from)} → ${esc(sw.to)}</b></span></button>`:''}
+  ${se?`<div class="lt"><span class="ic ${se[1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${SEASON_ART[se[1]]}</svg></span><span><span class="lab">In season this ${se[1]}</span><b>${se[2]}</b><span class="note">All low FODMAP in normal portions.</span></span></div>`:''}</div>`}
 function vHome(){
   const sg=suggestions();if(idea>=sg.length)idea=0;const g=sg[idea];
   const soon=S.inv.filter(i=>i.exp&&daysTo(i.exp)<=3).sort((a,b)=>daysTo(a.exp)-daysTo(b.exp)).slice(0,4);
@@ -372,16 +394,18 @@ function vHome(){
   const tag=g?(g.hi.length?`<p class="tag warn">${g.hi.length} HIGH FODMAP · TAP FOR SWAPS</p>`:g.miss.length?`<p class="tag">LOW FODMAP · MISSING ${g.miss.length}</p>`:`<p class="tag">FROM WHAT YOU HAVE · LOW FODMAP</p>`):'';
   const sub=g?(g.used.length?`Uses ${g.used.map(v=>esc(v.name.toLowerCase())).join(' and ')} before ${g.used.length>1?'they expire':'it expires'}`:g.miss.length?`Need ${g.miss.map(x=>esc(x.name)).slice(0,3).join(', ')}`:'You have everything'):'';
   $('#view').innerHTML=`
-  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}</div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
+  <div class="${animIn?'stag':''}">${g?`<div class="dinner"><div class="cvr">${pic(g.r,true)}<span class="ribbon">${(()=>{const h=new Date().getHours();return h>=5&&h<11?'This morning':h>=11&&h<15?'For lunch':'Tonight'})()}</span></div><div class="in">${tag}<h3>${esc(g.r.name)}</h3><p>${sub}${g.r.serves?` \u00b7 serves ${esc(g.r.serves)}`:''}</p><div class="btns"><button class="pri" id="cook">Open recipe</button>${sg.length>1?'<button id="other">Other ideas</button>':''}</div></div></div>`
    :`<div class="dinner"><div class="in">${emptyState('book','No recipes yet','Add a few favorites and this spot will suggest one each night.')}<div class="btns"><button class="pri" id="newR">Add a recipe</button></div></div></div>`}
   <div class="sec"><h3>Use soon</h3><button data-go="kitchen">Kitchen</button></div>
   ${soon.length?`<div class="soon">${soon.map(i=>{const n=daysTo(i.exp);return`<button data-inv="${i.id}"><b>${esc(i.name)}</b><span class="exp ${n<=0?'bad':'soon'}">${when(n)}</span></button>`}).join('')}</div>`:'<p class="note">Nothing is close to its use-by date.</p>'}
+  ${littleThings()}
   <div class="sec"><h3>Grocery list${open.length?` · ${open.length}`:''}</h3><button data-go="list">Open</button></div>
   <div class="peek"><p style="margin-top:10px">${open.length?open.slice(0,6).map(i=>esc(i.name)).join(', ')+(open.length>6?` and ${open.length-6} more`:''):'Nothing on the list.'}</p>
   <form class="qa" id="qaF"><input id="qaI" placeholder="Quick add to list" autocomplete="off" enterkeyhint="done" aria-label="Quick add to list"><button class="pri" aria-label="Add to list">Add</button></form></div></div>`;
   const c=$('#cook');if(c)c.onclick=()=>showRecipe(g.r);
   const o=$('#other');if(o)o.onclick=()=>{idea++;vHome();const d=$('.dinner');d.style.animation='none';void d.offsetWidth;d.style.animation='viewIn .3s cubic-bezier(.2,.8,.2,1)'};
   const n=$('#newR');if(n)n.onclick=()=>editRecipe(null);
+  const sd=$('#swd');if(sd)sd.onclick=()=>{const w=swapOfDay();if(w)fodSheet(w.k)};
   $('#view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   $('#view').querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>editInv(S.inv.find(i=>i.id===b.dataset.inv)));
   $('#qaF').onsubmit=e=>{e.preventDefault();const v=$('#qaI').value.trim();if(!v)return;const ok=addToList(v);save();vHome();toast(ok?'Added to your list':'Already on your list');$('#qaI').focus()};
