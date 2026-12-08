@@ -40,6 +40,11 @@ const fails=[];const fail=(where,msg)=>{fails.push(where+': '+msg);console.log('
       await p.screenshot({path:path.join(OUT,`${tag}-${what}.png`)});await p.keyboard.press('Escape');await p.evaluate(()=>{const x=document.querySelector('[data-close]');if(x)x.click()});await p.waitForTimeout(400)};
     await p.click('nav button[data-tab="home"]');await p.waitForTimeout(400);
     const open=await p.$('text=Open recipe');if(open){await open.click();await sheetFit('recipe')}else fail(tag,'no Open recipe button on Home');
+    // cooking mode: the Next button must be on screen
+    if(open){await p.click('text=Open recipe');await p.waitForTimeout(600);await p.click('#cookR');await p.waitForTimeout(500);
+      const r=await p.evaluate(()=>{const b=document.querySelector('#ckX');if(!b)return null;return{b:Math.round(b.getBoundingClientRect().bottom),h:innerHeight}});
+      if(!r)fail(tag+' cooking','cooking mode did not open');else if(r.b>r.h+1)fail(tag+' cooking',`Next button is off screen (${r.b} > ${r.h})`);
+      await p.screenshot({path:path.join(OUT,`${tag}-cooking.png`)});await p.click('#sheet [data-close]');await p.waitForTimeout(300)}
     await p.click('#gear').catch(()=>fail(tag,'no Settings button'));await sheetFit('settings');
     if(errs.length)fail(tag,'JavaScript errors: '+[...new Set(errs)].join(' | '));
     if(name==='iPhone 15'&&scheme==='light'){// FODMAP check of every starter recipe

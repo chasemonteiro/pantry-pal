@@ -247,6 +247,11 @@ header h1,.card h2,.fh,.fans .fv,.empty b,.rc b,.sheet .hd h3,h2.hh,.sec h3,.din
 button.pri,button.acc,header button,.seg button,.tg button,.fbtn button,.dinner .btns button{box-shadow:0 1px 2px var(--shc2),0 2px 6px var(--shc)}
 button.pri,button.acc{box-shadow:0 1px 2px var(--shc2),0 3px 8px light-dark(rgba(180,110,20,.22),rgba(0,0,0,.4))}
 :is(button.pri,button.acc,header button,.seg button,.tg button,.fbtn button,.dinner .btns button,.lt,.rc,.rcard,.meals button,.fcat):active{box-shadow:0 1px 2px var(--shc2);transform:translateY(1px)}
+.srv{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:15px}.srv b{min-width:2.2em;text-align:center;font-size:17px}.srv button{width:40px;padding:0;font-size:18px}
+.sheet-bg.full{padding-top:0}.sheet.cookm{height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.ck{flex:1}.ckS{font-family:var(--serif);font-size:25px;line-height:1.35;margin:6px 0 14px;color:var(--ink)}.ckT{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ckT button{font-variant-numeric:tabular-nums}
+.ckI summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}.ckW{margin-top:12px}.ckB{position:sticky;bottom:0;background:var(--bg);padding-top:8px;margin-bottom:0}.ckB button{flex:1;min-height:52px;font-size:17px}
+.ckR{flex-wrap:wrap}.ckL{width:96px;flex:none;min-height:40px;margin:0}.ckG[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)!important}
 </style>
 </head>
 <body>
@@ -280,7 +285,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='34 (Dec 7)';
+const APP_VERSION='35 (Dec 8)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -388,11 +393,12 @@ $('#undo').onclick=()=>{if(undoSnap){S=JSON.parse(undoSnap);undoSnap=null;save()
 
 // ---------- sheets ----------
 function sheet(title,html,onMount){
+  if(typeof relWake==='function')relWake();
   $('#sheet').innerHTML=`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h3>${esc(title)}</h3><button class="ghost" data-close>Close</button></div>${html}</div></div>`;
   const bg=$('#sheet .sheet-bg');bg.onclick=e=>{if(e.target===bg||e.target.closest('[data-close]'))closeSheet()};
   onMount&&onMount($('#sheet .sheet'));
 }
-const closeSheet=()=>{$('#sheet').innerHTML=''};
+const closeSheet=()=>{relWake();$('#sheet').innerHTML=''};
 
 // keep a search box alive while results re-render (iOS keeps the keyboard up)
 function shell(inputId,head,body){if(!document.getElementById(inputId)){$('#view').innerHTML=head+'<div id="res"></div>'}$('#res').innerHTML=body}
@@ -759,13 +765,84 @@ function makeSheet(useIds){if(useIds)mk={use:useIds,meal:'',low:false,more:false
         if(b.dataset.mk==='open')showRecipe(r,()=>makeSheet());
         else{let n=0;makeInfo(r).miss.forEach(x=>{if(!x.on&&addToList(x.line))n++});save();render();redo();toast(n?`Added ${n} item${n>1?'s':''} to your list`:'Already on your list')}})}
     bindRes()})}
+// ---------- scaling, cooking mode, "I cooked this" (v35) ----------
+// Scaling: the recipe sheet's serving stepper multiplies the leading amount on each ingredient line (nothing is saved).
+const VF={'¼':.25,'½':.5,'¾':.75,'⅓':1/3,'⅔':2/3,'⅛':.125};
+const NUMRE=/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?\s*[¼-¾⅓⅔⅛]|\d+(?:\.\d+)?|[¼-¾⅓⅔⅛])/;
+function numOf(t){t=String(t).trim();let m=t.match(/^(\d+)\s+(\d+)\/(\d+)$/);if(m)return +m[1]+m[2]/m[3];m=t.match(/^(\d+)\/(\d+)$/);if(m)return m[1]/m[2];
+  m=t.match(/^(\d+(?:\.\d+)?)?\s*([¼-¾⅓⅔⅛])$/);if(m)return(+(m[1]||0))+VF[m[2]];return parseFloat(t)}
+function niceNum(v,metric){if(!(v>0))return'0';if(metric||v>=10)return String(v>=100&&metric?Math.round(v/5)*5:Math.round(v));
+  const w=Math.floor(v),f=v-w,F=[[0,''],[.125,'⅛'],[.25,'¼'],[1/3,'⅓'],[.5,'½'],[2/3,'⅔'],[.75,'¾'],[1,'']];
+  let b=F[0];for(const x of F)if(Math.abs(f-x[0])<Math.abs(f-b[0]))b=x;const W=b[0]===1?w+1:w;return W&&b[1]?W+' '+b[1]:W?String(W):b[1]||'⅛'}
+function scaleLine(line,f){if(!f||Math.abs(f-1)<.001)return line;const s=String(line);const m=s.match(NUMRE);if(!m)return line;
+  let rest=s.slice(m[0].length),a=numOf(m[0])*f,txt;const metric=/^\s*-?\s*[\d.\/]*\s*(g|grams?|kg|ml|l|oz|ounces?)\b/i.test(rest);
+  const r=rest.match(/^\s*(?:-|to)\s*(\d+(?:\.\d+)?|\d+\/\d+)/);if(r){txt=niceNum(a,metric)+'–'+niceNum(numOf(r[1])*f,metric);rest=rest.slice(r[0].length)}else txt=niceNum(a,metric);
+  return txt+rest}
+const servesNum=r=>{const n=parseFloat(r.serves);return n>0?n:0};
+let rServe={};// recipe id -> servings picked this session
+const recipeLines=r=>{const b=servesNum(r),n=rServe[r.id]||b;return r.ingredients.map(l=>b?scaleLine(l,n/b):l)};
+
+// Wake lock keeps the screen on in cooking mode (iOS 18.4+ in Home Screen apps; older iOS just dims as usual).
+let wake=null,wakeOn=false;
+async function getWake(){wakeOn=true;try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){wake=null}}
+function relWake(){wakeOn=false;try{if(wake)wake.release()}catch(e){}wake=null;cookTimers.forEach(t=>clearInterval(t.iv));cookTimers=[]}
+document.addEventListener('visibilitychange',()=>{if(wakeOn&&document.visibilityState==='visible')getWake()});
+let cookTimers=[];
+function beep(){try{const C=window.AudioContext||window.webkitAudioContext;const a=new C();[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
+const TIMRE=/(\d+)(?:\s*(?:-|–|to)\s*(\d+))?\s*(minutes?|mins?|hours?|hrs?)\b/gi;
+function cookMode(r,startAt){
+  const lines=recipeLines(r),steps=r.steps.length?r.steps:['Follow your recipe.'];let i=Math.min(startAt||0,steps.length-1);
+  sheet(r.name,`<div class="ck"><div class="note" id="ckN"></div><div class="ckS" id="ckS" aria-live="polite"></div><div id="ckT" class="ckT"></div>
+    <details class="card ckI"><summary>Ingredients${rServe[r.id]&&rServe[r.id]!==servesNum(r)?` · for ${niceNum(rServe[r.id])}`:''}</summary>${lines.map(l=>`<div class="row"><div class="main"><div class="nm">${esc(l)}</div></div></div>`).join('')}</details>
+    <p class="note ckW">${'wakeLock' in navigator?'Your screen stays on while this is open.':'Tip: your screen may dim. Tap it now and then.'}</p></div>
+    <div class="bar ckB"><button id="ckP">‹ Back</button><button class="pri" id="ckX">Next step ›</button></div>`,s=>{
+    s.classList.add('cookm');s.parentElement.classList.add('full');getWake();
+    const draw=()=>{s.querySelector('#ckN').textContent=`Step ${i+1} of ${steps.length}`;s.querySelector('#ckS').textContent=steps[i];
+      const ts=[...steps[i].matchAll(TIMRE)].map(m=>({min:+m[1]*(/^h/i.test(m[3])?60:1),label:m[0]}));
+      s.querySelector('#ckT').innerHTML=ts.map((t,k)=>{const run=cookTimers.find(x=>x.step===i&&x.k===k);return`<button class="sm tmr" data-k="${k}" data-min="${t.min}">${run?'⏱ '+fmtT(run.left):'⏱ Start '+t.min+' min timer'}</button>`}).join('');
+      s.querySelectorAll('.tmr').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;const ex=cookTimers.find(x=>x.step===i&&x.k===k);if(ex){clearInterval(ex.iv);cookTimers=cookTimers.filter(x=>x!==ex);draw();return}
+        const t={step:i,k,left:+b.dataset.min*60,end:Date.now()+b.dataset.min*60000};const st=i;t.iv=setInterval(()=>{t.left=Math.max(0,Math.round((t.end-Date.now())/1000));
+          const el=document.querySelector(`.cookm .tmr[data-k="${k}"]`);if(el&&i===st)el.textContent='⏱ '+fmtT(t.left);
+          if(t.left<=0){clearInterval(t.iv);cookTimers=cookTimers.filter(x=>x!==t);beep();toast(`Timer done (step ${st+1})`);if(i===st&&document.querySelector('.cookm'))draw()}},1000);cookTimers.push(t);draw()});
+      s.querySelector('#ckP').disabled=i===0;s.querySelector('#ckX').textContent=i===steps.length-1?'Done ✓':'Next step ›'};
+    s.querySelector('#ckP').onclick=()=>{if(i>0){i--;draw()}};
+    s.querySelector('#ckX').onclick=()=>{if(i<steps.length-1){i++;draw();s.scrollTop=0}else cookedSheet(r)};
+    draw()})}
+const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+// "I cooked this": take what the recipe used out of the kitchen. Amounts are subtracted when the units match
+// (4 eggs from 10 eggs); otherwise the person says what's left. Used-up items can go straight onto the list.
+const unitKey=u=>norm(u).replace(/\.$/,'').replace(/^(cup|tbsp|tsp|can|tin|clove|slice|piece|pack|packet|jar|bag|head|sprig|stalk|bunch|block|bottle|box|carton|lb|ounce|gram|pound|litre|liter)(e?s)$/,'$1');
+function cookedSheet(r){
+  const lines=recipeLines(r),seen=new Set(),rows=[];
+  lines.forEach(l=>{const p=parseIng(l);const h=haveIt(p.name);if(!h||h.staple||seen.has(h.id))return;seen.add(h.id);
+    const hn=qtyNum(h.qty),hu=String(h.qty||'').replace(/^[\d.]+/,'').trim();const m=String(p.qty).match(NUMRE);const pn=m?numOf(m[0]):null,pu=m?String(p.qty).slice(m[0].length).trim():'';
+    let left=h.qty||'';if(hn!==null&&pn!==null&&unitKey(hu)===unitKey(pu)){const v=Math.max(0,Math.round((hn-pn)*100)/100);left=v?(Math.round(v*10)/10)+(hu?' '+hu:''):'0'}
+    rows.push({h,line:l,left,gone:left==='0'})});
+  const done=()=>{r.cooked=(r.cooked||0)+1;r.lastCooked=todayKey()};
+  if(!rows.length){snap();done();save();closeSheet();render();toast('Nice! Marked as cooked',true);return}
+  sheet('What’s left?',`<p style="margin:0 0 10px">Here’s what <b>${esc(r.name)}</b> used from your kitchen. Fix anything that’s off, then save.</p>
+    <div class="card">${rows.map((x,k)=>`<div class="row ckR"><div class="main"><div class="nm">${esc(x.h.name)}</div><div class="sub">Recipe used ${esc(parseIng(x.line).qty||'some')} · you had ${esc(x.h.qty||'some')}</div></div>
+      <input id="ckL${k}" class="ckL" value="${esc(x.gone?'':x.left)}" aria-label="${esc(x.h.name)} left" placeholder="Left"${x.gone?' disabled':''}><button class="sm ckG" data-k="${k}" aria-pressed="${x.gone}">All gone</button></div>`).join('')}</div>
+    <label class="pchk"><input type="checkbox" id="ckList" checked> Add all-gone items to the grocery list</label>
+    <div class="bar"><button class="pri" id="ckSave" style="flex:1">Save</button><button data-close>Cancel</button></div>`,s=>{
+    s.querySelectorAll('.ckG').forEach(b=>b.onclick=()=>{const x=rows[+b.dataset.k];x.gone=!x.gone;b.setAttribute('aria-pressed',x.gone);const inp=s.querySelector('#ckL'+b.dataset.k);inp.disabled=x.gone;inp.value=x.gone?'':(x.left==='0'?'':x.left)});
+    s.querySelector('#ckSave').onclick=()=>{snap();const toList=s.querySelector('#ckList').checked;let g=0,a=0;
+      rows.forEach((x,k)=>{const v=s.querySelector('#ckL'+k).value.trim();if(x.gone||v==='0'||qtyNum(v)===0){S.inv=S.inv.filter(i=>i!==x.h);g++;if(toList&&addToList(x.h.name,''))a++}else if(v)x.h.qty=v});
+      done();save();closeSheet();render();toast(g?`Kitchen updated · ${g} used up${a?', added to list':''}`:'Kitchen updated',true)}})}
+const todayKey=()=>addDays(0);
+function cookedNote(r){if(!r.cooked)return'';const d=r.lastCooked?new Date(r.lastCooked+'T12:00'):null;
+  return`Cooked ${r.cooked===1?'once':r.cooked+' times'}${d?' · last '+(r.lastCooked===todayKey()?'today':d.toLocaleDateString(undefined,{month:'short',day:'numeric'})):''}`}
+
 function showRecipe(r,back){
-  const ing=r.ingredients.map(l=>({line:l,...parseIng(l)}));
+  const base=servesNum(r);if(rServe[r.id]&&!base)delete rServe[r.id];
+  const ing=recipeLines(r).map(l=>({line:l,...parseIng(l)}));
   const miss=ing.filter(x=>!haveIt(x.name));ing.forEach(x=>x.f=recipeFod(x,r.serves));const hi=ing.filter(x=>x.f.l==='high'),md=ing.filter(x=>x.f.l==='mod');
-  sheet(r.name,`${back?'<button class="back" id="rBk">‹ What can I make?</button>':''}<div class="banner${PH[r.id]?' has':''}">${pic(r,true)}<div class="phb"><label class="phbtn">${PH[r.id]?'Change photo':'\u{1F4F7} Add photo'}<input type="file" accept="image/*" id="phIn" hidden></label>${PH[r.id]?'<button class="phbtn" id="phDel">Remove</button>':''}</div></div>${r.serves?`<p class="note">${r.basic?`Pantry basic · ${esc(r.serves)} portions`:`Serves ${esc(r.serves)}`}</p>`:''}
+  sheet(r.name,`${back?'<button class="back" id="rBk">‹ What can I make?</button>':''}<div class="banner${PH[r.id]?' has':''}">${pic(r,true)}<div class="phb"><label class="phbtn">${PH[r.id]?'Change photo':'\u{1F4F7} Add photo'}<input type="file" accept="image/*" id="phIn" hidden></label>${PH[r.id]?'<button class="phbtn" id="phDel">Remove</button>':''}</div></div>${base?`<div class="srv"><span>${r.basic?'Pantry basic · makes':'Serves'}</span><button class="sm" id="svD" aria-label="Fewer servings">−</button><b id="svN">${niceNum(rServe[r.id]||base)}</b><button class="sm" id="svU" aria-label="More servings">+</button><span class="note" id="svO">${rServe[r.id]&&rServe[r.id]!==base?'Recipe makes '+esc(r.serves):r.basic?'portions':''}</span></div>`:r.serves?`<p class="note">${r.basic?`Pantry basic · ${esc(r.serves)} portions`:`Serves ${esc(r.serves)}`}</p>`:''}${r.cooked?`<p class="note" style="margin-top:0">${cookedNote(r)}</p>`:''}
+  <div class="bar"><button class="pri" id="cookR" style="flex:1">\u25B6 Start cooking</button><button id="cookedR" style="flex:1">I cooked this</button></div>
   ${hi.length?`<div class="warn"><b>High FODMAP</b>${hi.map(x=>`<div class="sw"><b>${esc(x.name)}</b>${x.f.sw?`<span>Swap: ${esc(x.f.sw)}</span>`:''}<span class="note">${esc(x.f.n||'')}</span></div>`).join('')}</div>`:`<div class="ok">No high FODMAP ingredients found by the guide. Check anything marked Unknown.</div>`}
   ${md.length?`<div class="watch"><b>Watch portion</b>${md.map(x=>`<div class="sw"><b>${esc(x.name)}</b><span>${esc(x.f.sw||x.f.n||'')}</span></div>`).join('')}</div>`:''}
-  <div class="card"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
+  <div class="card" id="rIng"><h2>Ingredients</h2>${ing.map(x=>{const h=haveIt(x.name);return`<div class="row"><div class="main"><div class="nm">${esc(x.line)}</div><div class="sub">${h?(h.staple?'✓ Always on hand':`✓ Have it: ${esc(h.name)} (${esc(h.loc)})`):'<span style="color:var(--t-acc)">Not in your kitchen</span>'}</div></div>${dot(x.name,x.f.mine?null:x.f)}</div>`}).join('')}</div>
   ${miss.length?`<button class="acc" id="addMiss" style="width:100%">Add ${miss.length} missing to grocery list</button>`:''}
   <button id="planR" style="width:100%;margin-top:8px">Add to this week’s plan</button>
   <div class="card" style="padding:4px 14px;margin-top:12px"><h2 style="padding-left:0">Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${r.notes?`<p class="note">${esc(r.notes)}</p>`:''}${srcLink(r)}</div>
@@ -775,6 +852,9 @@ function showRecipe(r,back){
     s.querySelector('#phIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('Adding photo\u2026');try{await setPhoto(r,f);render();showRecipe(r);toast('Photo saved')}catch(err){toast('Couldn\u2019t use that photo')}};
     const pd=s.querySelector('#phDel');if(pd)pd.onclick=async()=>{try{await delPhoto(r)}catch(err){}render();showRecipe(r);toast('Photo removed')};
     s.querySelector('#planR').onclick=()=>planFromRecipe(r);
+    s.querySelector('#cookR').onclick=()=>cookMode(r);s.querySelector('#cookedR').onclick=()=>cookedSheet(r);
+    const sv=d=>{const cur=rServe[r.id]||base,step=cur<=1&&d<0?.5:cur<1?.5:1;let n=Math.max(.5,Math.round((cur+d*step)*2)/2);if(n===base)delete rServe[r.id];else rServe[r.id]=n;const st=s.scrollTop;showRecipe(r,back);const ns=document.querySelector('#sheet .sheet');if(ns){ns.style.animation='none';ns.parentElement.style.animation='none';ns.scrollTop=st}};
+    const sd=s.querySelector('#svD');if(sd){sd.onclick=()=>sv(-1);s.querySelector('#svU').onclick=()=>sv(1)}
     const bk=s.querySelector('#rBk');if(bk)bk.onclick=back;
     s.querySelector('#edR').onclick=()=>editRecipe(r);
     s.querySelector('#delR').onclick=()=>{snap();S.recipes=S.recipes.filter(x=>x!==r);save();closeSheet();render();toast('Recipe deleted',true)};
