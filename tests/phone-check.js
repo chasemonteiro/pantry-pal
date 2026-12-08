@@ -4,7 +4,7 @@
 //   - the page throws a JavaScript error
 //   - the bottom tab bar is cut off or the page is wider than the screen
 //   - a sheet runs past the bottom of the screen
-//   - a starter recipe has a High FODMAP ingredient
+//   - a starter recipe has a High FODMAP ingredient, or one the guide doesn't know
 // Screenshots are saved in tests/shots/ (uploaded with each run on GitHub).
 // Note: Chromium can't copy iOS Home Screen quirks exactly (status bar style, iOS 26 viewport bugs),
 // so a pass here catches most layout breaks, not all of them.
@@ -17,7 +17,7 @@ const src=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
 const at=src.lastIndexOf('}\n</script>');
 if(at<0)throw new Error('Could not find the end of the app script');
 const TEST=path.join(ROOT,'.phone-check.html');
-fs.writeFileSync(TEST,src.slice(0,at)+'window.__T={STARTER,parseIng,recipeFod,fodOf,get S(){return S}};\n'+src.slice(at));
+fs.writeFileSync(TEST,src.slice(0,at)+'window.__T={STARTER,parseIng,recipeFod,fodOf,isStaple,get S(){return S}};\n'+src.slice(at));
 const PHONES=[['iPhone SE',devices['iPhone SE']],['iPhone 15',devices['iPhone 15']],['iPhone 15 Pro Max',devices['iPhone 15 Pro Max']]];
 const fails=[];const fail=(where,msg)=>{fails.push(where+': '+msg);console.log('  FAIL '+msg)};
 (async()=>{const b=await chromium.launch();
@@ -48,8 +48,8 @@ const fails=[];const fail=(where,msg)=>{fails.push(where+': '+msg);console.log('
     await p.click('#gear').catch(()=>fail(tag,'no Settings button'));await sheetFit('settings');
     if(errs.length)fail(tag,'JavaScript errors: '+[...new Set(errs)].join(' | '));
     if(name==='iPhone 15'&&scheme==='light'){// FODMAP check of every starter recipe
-      const bad=await p.evaluate(()=>{const T=window.__T,out=[];for(const r of T.STARTER){const serves=r[3];for(const line of r[4]){const x=T.parseIng(line);const f=T.recipeFod(x,serves);if(f.l==='high')out.push(r[2]+': '+line)}}return out});
-      bad.forEach(x=>fail('FODMAP','starter recipe has a High ingredient: '+x))}
+      const bad=await p.evaluate(()=>{const T=window.__T,out=[];for(const r of T.STARTER){const serves=r[3];for(const line of r[4]){const x=T.parseIng(line);const f=T.recipeFod(x,serves);if(f.l==='high')out.push(r[2]+': '+line+' (High)');else if(f.l==='unk'&&!T.isStaple(x.name))out.push(r[2]+': '+line+' (not in the guide)')}}return out});
+      bad.forEach(x=>fail('FODMAP','starter recipe ingredient needs a look: '+x))}
     await c.close()}
   await b.close();fs.unlinkSync(TEST);
   console.log(fails.length?`\n${fails.length} problem(s) found:\n- `+fails.join('\n- '):'\nAll phone checks passed.');process.exit(fails.length?1:0)})().catch(e=>{try{fs.unlinkSync(TEST)}catch(x){}console.error(e);process.exit(1)});
