@@ -289,7 +289,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='37 (Dec 8)';
+const APP_VERSION='38 (Dec 8)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1232,11 +1232,23 @@ function householdCard(){
   return`<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>${otherNames().length?'Shared with '+esc(otherNames().join(' and ')):'Shared with your household'}</b><div class="note" id="syncSt" role="status" style="margin:2px 0 8px">${esc(syStatusText())}</div>
   <div style="font-size:13px;color:var(--mute,#6b6b6b)">Household code</div><div style="font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;margin-bottom:8px;user-select:all">${esc(SY.code)}</div><label for="shName" style="margin-top:0">Your name <span style="font-weight:400">(optional)</span></label><input id="shName" value="${esc(meName())}" placeholder="e.g. Sam" autocomplete="given-name" autocapitalize="words" maxlength="30" style="margin-bottom:8px">
   <div class="bar" style="margin:0"><button class="pri" id="shInv">Invite someone</button><button id="shNow">Sync now</button></div>
+  <div class="bar" style="margin:6px 0 0"><button id="shPpl" style="flex:1">Phones &amp; people</button><button id="shNew" style="flex:1">New code</button></div>
   <button class="ghost" id="shStop" style="width:100%;margin-top:6px">Stop sharing on this phone</button></div>`}
+// v38: tidy the names list (e.g. one person who joined from both Safari and the Home Screen icon), and move to a new code
+function peopleSheet(){const m=Object.entries(S.members||{});
+  sheet('Phones & people',`<p style="margin:0 0 10px">Each phone that joined shows up here with its person’s name. Removing one only tidies this list. To stop a phone from seeing your things, use <b>New code</b> instead.</p>
+  ${m.length?`<div class="card">${m.map(([d,n])=>`<div class="row"><div class="main"><div class="nm">${esc(n)}</div><div class="sub">${d===DEV?'This phone':'Another phone'}</div></div>${d===DEV?'':`<button class="sm" data-rm="${esc(d)}">Remove</button>`}</div>`).join('')}</div>`:'<p class="note">No names yet. Add yours in Settings.</p>'}
+  <button data-close style="width:100%">Done</button>`,s=>{
+    s.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const d=b.dataset.rm,n=(S.members||{})[d];delete S.members[d];save();render();peopleSheet();toast(`Removed ${n||'that phone'} from the list`)})})}
+function newCodeSheet(){sheet('Switch to a new code?',`<p>Pantry Pal makes a new household code and copies everything on this phone into it. Phones still on the old code stop getting your changes.</p><p>Then send the new code to the people you still want to share with. They join it from Settings › I have a code (after tapping Stop sharing).</p>
+  <div class="bar"><button class="acc" id="ncGo" style="flex:1">Make a new code</button><button data-close>Cancel</button></div>`,s=>{
+    s.querySelector('#ncGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Setting up…';const old=SY;
+      try{await syRun();const c=await startSharing();inviteSheet(c);toast('New code ready')}catch(err){SY=old;sySave();b.disabled=false;b.textContent='Make a new code';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t make a new code. Try again.')}}})}
 function bindHousehold(s){const nm=s.querySelector('#shName');if(nm)nm.onchange=()=>{setMyName(nm.value);render()};
   const st=s.querySelector('#shStart');if(st)st.onclick=async()=>{if(nm)setMyName(nm.value);st.disabled=true;st.textContent='Setting up…';try{const c=await startSharing();inviteSheet(c)}catch(e){st.disabled=false;st.textContent='Start sharing';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t start sharing. Try again.')}};
   const jn=s.querySelector('#shJoin');if(jn)jn.onclick=()=>{if(nm)setMyName(nm.value);joinSheet('')};
   const iv=s.querySelector('#shInv');if(iv)iv.onclick=()=>inviteSheet(SY.code);
+  const pp=s.querySelector('#shPpl');if(pp)pp.onclick=()=>peopleSheet();const nc=s.querySelector('#shNew');if(nc)nc.onclick=()=>newCodeSheet();
   const nw=s.querySelector('#shNow');if(nw)nw.onclick=async()=>{nw.disabled=true;await syRun();nw.disabled=false;toast(SY.err?syStatusText():'Up to date')};
   const sp=s.querySelector('#shStop');if(sp)sp.onclick=()=>{if(sp.dataset.sure){stopSharing();closeSheet();toast('Stopped sharing. Everything stays on this phone.');return}sp.dataset.sure=1;sp.textContent='Tap again to stop sharing. Your things stay on this phone.'}}
 function inviteSheet(code){sheet('Invite someone',`<p style="margin:0 0 10px">Send this to the other phone. They open the link, tap <b>Join</b>, and you’ll both see the same list, kitchen and recipes.</p>
