@@ -289,7 +289,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='38 (Dec 8)';
+const APP_VERSION='39 (Dec 8)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -407,7 +407,7 @@ const closeSheet=()=>{relWake();$('#sheet').innerHTML=''};
 // keep a search box alive while results re-render (iOS keeps the keyboard up)
 function shell(inputId,head,body){if(!document.getElementById(inputId)){$('#view').innerHTML=head+'<div id="res"></div>'}$('#res').innerHTML=body}
 // ---------- tabs ----------
-let tab='home';
+let tab=(()=>{try{const t=new URLSearchParams(location.search).get('tab');return['list','kitchen','recipes','fodmap'].includes(t)?t:'home'}catch(e){return'home'}})();
 let locF='All',q='',fq='';
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 function render(){
@@ -1106,12 +1106,13 @@ function syDocs(){const m={};
   Object.entries(S.members||{}).forEach(([d,n])=>m['cfg/m:'+d]={coll:'cfg',id:'m:'+d,data:{v:n}});
   if(Array.isArray(S.aisles)&&S.aisles.length)m['cfg/aisles']={coll:'cfg',id:'aisles',data:{v:aisleOrder()}};
   Object.entries(S.aisleOf||{}).forEach(([k,v])=>m['cfg/a:'+k]={coll:'cfg',id:'a:'+k,data:{v}});
+  Object.entries(S.push||{}).forEach(([d,v])=>{if(v)m['cfg/push:'+d]={coll:'cfg',id:'push:'+d,data:{v}}});
   m['cfg/starterSeen']={coll:'cfg',id:'starterSeen',data:{v:[...new Set(S.starterSeen||[])].sort()}};
   return m}
 const splitKey=k=>{const i=k.indexOf('/');return[k.slice(0,i),k.slice(i+1)]};
 // called by save(): note every record that changed since the household last saw it
 function syDiff(){if(!SY.code)return;const m=syDocs(),now=Date.now();let n=0;
-  for(const k in m){const j=cj(m[k].data);if(SY.sh[k]!==j){SY.sh[k]=j;SY.out[k]={coll:m[k].coll,id:m[k].id,t:now};n++}}
+  for(const k in m){const j=cj(m[k].data);if(SY.sh[k]!==j){if(SY.at&&!(k in SY.sh)&&m[k].coll==='list'&&!m[k].data.done&&(!m[k].data.by||m[k].data.by===meName()))ntQueue(m[k].data.name);SY.sh[k]=j;SY.out[k]={coll:m[k].coll,id:m[k].id,t:now};n++}}
   for(const k in SY.sh){if(k in m)continue;const[c,id]=splitKey(k);delete SY.sh[k];SY.out[k]={coll:c,id,t:now,del:true};n++;
     if(c==='recipe'&&SY.ph&&SY.ph[id]){SY.out['photo/'+id]={coll:'photo',id,t:now,del:true};delete SY.ph[id]}}
   if(n){sySave();syKick(400)}}
@@ -1158,12 +1159,13 @@ async function syApply(rows,fromPush){let ch=false;const pics=[],added=[];SY.ph=
     else if(r.id==='aisles'&&!r.del)S.aisles=Array.isArray(r.data.v)?r.data.v.slice():S.aisles;
     else if(r.id.startsWith('a:')&&!r.del){S.aisleOf=S.aisleOf||{};S.aisleOf[r.id.slice(2)]=String(r.data.v||'')}
     else if(r.id==='staples'&&!r.del)S.staples=r.data.v;
+    else if(r.id.startsWith('push:')){S.push=S.push||{};if(r.del)delete S.push[r.id.slice(5)];else S.push[r.id.slice(5)]=r.data.v}
     else if(r.id==='starterSeen'&&!r.del)S.starterSeen=[...new Set([...(S.starterSeen||[]),...(r.data.v||[])])]}
   if(syDedupe())ch=true;
   if(ch){undoSnap=null;save();syRedraw()}
   if(added.length){const who=[...new Set(added.map(x=>x.by))].join(' and ');toast(`${who} added ${added.length===1?added[0].name:added.length+' items'} to the list`)}
   for(const r of pics){try{const p=await rpc('pp_photo',{p_code:SY.code,p_id:r.id});if(p&&p[0]&&p[0].jpg){const b=fromB64(p[0].jpg);await phTx('readwrite',st=>st.put(b,r.id));if(PH[r.id])URL.revokeObjectURL(PH[r.id]);PH[r.id]=URL.createObjectURL(b);syRedraw()}SY.ph[r.id]=r.t}catch(e){}}}
-const syHas=(c,id)=>c==='plan'?!!(S.plan&&S.plan[id]):c==='cfg'?!!(id.startsWith('m:')&&S.members&&S.members[id.slice(2)]):c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
+const syHas=(c,id)=>c==='plan'?!!(S.plan&&S.plan[id]):c==='cfg'?!!((id.startsWith('m:')&&S.members&&S.members[id.slice(2)])||(id.startsWith('push:')&&S.push&&S.push[id.slice(5)])):c==='fod'?!!(S.fod&&id in S.fod):(c==='list'?S.list:c==='inv'?S.inv:c==='recipe'?S.recipes:[]).some(x=>x.id===id);
 // the same starter recipe added on two phones: keep one copy (the lower id, so both phones agree)
 function syDedupe(){const by={};let n=0;
   for(const r of S.recipes.slice()){if(!r.sid)continue;const o=by[r.sid];if(!o){by[r.sid]=r;continue}
@@ -1233,7 +1235,33 @@ function householdCard(){
   <div style="font-size:13px;color:var(--mute,#6b6b6b)">Household code</div><div style="font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:1px;margin-bottom:8px;user-select:all">${esc(SY.code)}</div><label for="shName" style="margin-top:0">Your name <span style="font-weight:400">(optional)</span></label><input id="shName" value="${esc(meName())}" placeholder="e.g. Sam" autocomplete="given-name" autocapitalize="words" maxlength="30" style="margin-bottom:8px">
   <div class="bar" style="margin:0"><button class="pri" id="shInv">Invite someone</button><button id="shNow">Sync now</button></div>
   <div class="bar" style="margin:6px 0 0"><button id="shPpl" style="flex:1">Phones &amp; people</button><button id="shNew" style="flex:1">New code</button></div>
+  ${pushRow()}
   <button class="ghost" id="shStop" style="width:100%;margin-top:6px">Stop sharing on this phone</button></div>`}
+
+// ---------- notifications (v39) ----------
+// iPhone Home Screen apps (iOS 16.4+) can get Web Push. A phone that turns it on stores its sign-up as cfg/push:<phone>,
+// shared like any other record. When this phone adds to the list, the pp-notify function tells the other phones.
+const NOTIFY_FN='https://qztykajgjdrktjsekfgm.supabase.co/functions/v1/pp-notify';
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOn=()=>!!(S.push&&S.push[DEV])&&pushOK()&&Notification.permission==='granted';
+const ub64=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const t=atob(s+'='.repeat((4-s.length%4)%4));return Uint8Array.from(t,c=>c.charCodeAt(0))};
+async function pushEnable(){if(!pushOK())throw new Error('unsupported');const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('denied');
+  const key=(await (await fetch(NOTIFY_FN,{cache:'no-store'})).json()).key;if(!key)throw new Error('server');
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub&&sub.options&&sub.options.applicationServerKey){const a=new Uint8Array(sub.options.applicationServerKey),b=ub64(key);if(a.length!==b.length||a.some((x,i)=>x!==b[i])){await sub.unsubscribe();sub=null}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64(key)});
+  S.push=S.push||{};S.push[DEV]=JSON.parse(JSON.stringify(sub));save()}
+async function pushDisable(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}if(S.push)delete S.push[DEV];save()}
+let ntNames=[],ntTimer=null;
+function ntQueue(name){if(!SY.code||!name)return;if(!Object.keys(S.push||{}).some(d=>d!==DEV&&S.push[d]))return;ntNames.push(name);clearTimeout(ntTimer);ntTimer=setTimeout(ntSend,45000)}
+async function ntSend(){const n=[...new Set(ntNames)];ntNames=[];if(!n.length||!SY.code)return;const who=meName()||'Someone';
+  const list=n.length<=3?n.slice(0,-1).join(', ')+(n.length>1?' and ':'')+n[n.length-1]:n.slice(0,2).join(', ')+` and ${n.length-2} more`;
+  try{const r=await fetch(NOTIFY_FN,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:SY.code,from:DEV,body:`${who} added ${list} to the list`})});const j=await r.json();
+    if(j&&j.ok&&j.gone&&j.gone.length){j.gone.forEach(d=>{if(S.push)delete S.push[d]});save()}}catch(e){ntNames.push(...n);clearTimeout(ntTimer);ntTimer=setTimeout(ntSend,120000)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&ntNames.length){clearTimeout(ntTimer);ntSend()}});
+function pushRow(){if(!SY.code)return'';
+  if(!pushOK()||!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return`<p class="note" style="margin:8px 0 0">To get a notification when someone adds to the list, open Pantry Pal from its Home Screen icon (iPhone with iOS 16.4 or later) and turn it on here.</p>`;
+  return`<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><div style="flex:1"><b style="font-size:15px">Notifications</b><div class="note" style="margin:0">${pushOn()?'On: you’ll hear when someone adds to the list.':'Get a heads-up when someone adds to the list.'}</div></div><button class="sm" id="shPush">${pushOn()?'Turn off':'Turn on'}</button></div>`}
 // v38: tidy the names list (e.g. one person who joined from both Safari and the Home Screen icon), and move to a new code
 function peopleSheet(){const m=Object.entries(S.members||{});
   sheet('Phones & people',`<p style="margin:0 0 10px">Each phone that joined shows up here with its person’s name. Removing one only tidies this list. To stop a phone from seeing your things, use <b>New code</b> instead.</p>
@@ -1248,6 +1276,7 @@ function bindHousehold(s){const nm=s.querySelector('#shName');if(nm)nm.onchange=
   const st=s.querySelector('#shStart');if(st)st.onclick=async()=>{if(nm)setMyName(nm.value);st.disabled=true;st.textContent='Setting up…';try{const c=await startSharing();inviteSheet(c)}catch(e){st.disabled=false;st.textContent='Start sharing';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t start sharing. Try again.')}};
   const jn=s.querySelector('#shJoin');if(jn)jn.onclick=()=>{if(nm)setMyName(nm.value);joinSheet('')};
   const iv=s.querySelector('#shInv');if(iv)iv.onclick=()=>inviteSheet(SY.code);
+  const pu=s.querySelector('#shPush');if(pu)pu.onclick=async()=>{pu.disabled=true;try{if(pushOn()){await pushDisable();toast('Notifications off')}else{await pushEnable();toast('Notifications on')}}catch(e){toast(e.message==='denied'?'Notifications are blocked. Turn them on in iPhone Settings › Notifications › Pantry Pal.':'Couldn’t turn on notifications. Try again.')}closeSheet();$('#gear').click()};
   const pp=s.querySelector('#shPpl');if(pp)pp.onclick=()=>peopleSheet();const nc=s.querySelector('#shNew');if(nc)nc.onclick=()=>newCodeSheet();
   const nw=s.querySelector('#shNow');if(nw)nw.onclick=async()=>{nw.disabled=true;await syRun();nw.disabled=false;toast(SY.err?syStatusText():'Up to date')};
   const sp=s.querySelector('#shStop');if(sp)sp.onclick=()=>{if(sp.dataset.sure){stopSharing();closeSheet();toast('Stopped sharing. Everything stays on this phone.');return}sp.dataset.sure=1;sp.textContent='Tap again to stop sharing. Your things stay on this phone.'}}
