@@ -252,6 +252,7 @@ button.pri,button.acc{box-shadow:0 1px 2px var(--shc2),0 3px 8px light-dark(rgba
 .ck{flex:1}.ckS{font-family:var(--serif);font-size:25px;line-height:1.35;margin:6px 0 14px;color:var(--ink)}.ckT{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ckT button{font-variant-numeric:tabular-nums}
 .ckI summary{padding:12px 14px;font-weight:600;cursor:pointer;min-height:44px}.ckW{margin-top:12px}.ckB{position:sticky;bottom:0;background:var(--bg);padding-top:8px;margin-bottom:0}.ckB button{flex:1;min-height:52px;font-size:17px}
 .ckR{flex-wrap:wrap}.ckL{width:96px;flex:none;min-height:40px;margin:0}.ckG[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)!important}
+.fbtn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--brand2);color:var(--ink);font-weight:500;cursor:pointer;margin:0}
 </style>
 </head>
 <body>
@@ -288,7 +289,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='36 (Dec 8)';
+const APP_VERSION='37 (Dec 8)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1261,13 +1262,16 @@ if(planPrune())save();
 
 // ---------- settings / backup ----------
 $('#gear').onclick=()=>{
-  sheet('Settings',`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<p class="note">${SY.code?'Everything is saved on this phone too, so it works without a connection.':'Everything is saved on this phone only.'} A backup is a copy you can paste into another phone. Recipe photos aren\u2019t part of the backup.</p>
+  sheet('Settings',`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px"><div style="flex:1"><b>App version ${APP_VERSION}</b><div class="note" style="margin:2px 0 0">Your lists and recipes are kept when you update.</div></div><button id="upd" class="sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>Refresh</button></div>${householdCard()}<div class="card" style="padding:12px 14px;margin-bottom:12px"><b>Backups</b><p class="note" style="margin:4px 0 8px">${bkLine()}</p><div class="bar" style="margin:0"><button id="bkF" style="flex:1">Save backup file</button><button id="bkR" style="flex:1">Restore…</button></div></div>
   <form id="stF"><label for="stI">Always on hand (never added to the list)</label><textarea id="stI" style="min-height:70px">${esc(S.staples??DEFAULT_STAPLES)}</textarea><button class="pri" style="width:100%;margin-top:8px">Save staples</button></form>
   <p class="note">Separate items with commas.</p>
+  <details class="card browse" style="margin-top:14px"><summary>Copy or paste a backup as text</summary><div style="padding:0 14px 12px"><p class="note" style="margin-top:0">For moving to a phone that isn’t in your household. Photos aren’t included in text backups.</p>
   <div class="bar"><button id="cp">Copy backup</button><button id="im">Paste a backup</button></div>
-  <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button>
+  <textarea id="bk" class="hidden" aria-label="Backup text"></textarea><button id="doIm" class="pri hidden" style="width:100%">Load this backup</button></div></details>
   ${S.sample?`<div class="card" style="padding:12px 14px;margin-top:14px"><b>Sample data</b><p class="note">The starting kitchen items and list are examples. Clearing them keeps your recipes.</p><button class="acc" id="clr" style="width:100%">Clear samples and start fresh</button></div>`:''}`,s=>{
     const bk=s.querySelector('#bk');bindHousehold(s);
+    s.querySelector('#bkR').onclick=()=>restoreSheet();
+    s.querySelector('#bkF').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Preparing…';try{const r=await bkFile();if(r instanceof File){sheet('Your backup is ready',`<p>Tap Share, then <b>Save to Files</b> and pick iCloud Drive.</p><button class="pri" id="bkS" style="width:100%">Share backup file</button>`,s2=>{s2.querySelector('#bkS').onclick=async()=>{try{await navigator.share({files:[r]});closeSheet()}catch(e){}}});return}if(r!=='cancel')toast(r==='shared'?'Backup ready':'Backup file saved')}catch(err){toast('Couldn’t make the backup file')}b.disabled=false;b.textContent='Save backup file'};
     s.querySelector('#upd').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.lastChild.textContent='Updating…';save();
       try{await fetch('index.html?fresh='+Date.now(),{cache:'reload'})}catch(err){}
       try{if('caches' in window){for(const k of await caches.keys())await caches.delete(k)}}catch(err){}
@@ -1280,6 +1284,51 @@ $('#gear').onclick=()=>{
     const c=s.querySelector('#clr');if(c)c.onclick=()=>{snap();const keep={recipes:S.recipes.filter(r=>r.sid||!['Lemon herb chicken with rice','Weeknight tomato pasta'].includes(r.name)),starterSeen:S.starterSeen,staples:S.staples,fod:S.fod};S=Object.assign(fresh(),keep);S.seeded=true;save();closeSheet();render();toast('Started fresh',true)};
   });
 };
+
+// ---------- backups (v37) ----------
+// Once a week this phone saves a full copy (list, kitchen, recipes, plan, settings and recipe photos) in its own
+// IndexedDB, keeping the newest 6. A backup file (same data, photos as base64) can be saved to Files / iCloud Drive.
+// Restoring replaces this phone's data, and sharing then sends it to every phone in the household like any edit.
+const BKIDX='pantrypal.bkIdx';
+const bkIdx=()=>{try{return JSON.parse(localStorage.getItem(BKIDX))||[]}catch(e){return[]}};
+function bkDB(){return new Promise((ok,no)=>{const r=indexedDB.open('pantrypal-backups',1);r.onupgradeneeded=()=>r.result.createObjectStore('snaps',{keyPath:'at'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function bkTx(mode,fn){const db=await bkDB();return new Promise((ok,no)=>{const t=db.transaction('snaps',mode);const q=fn(t.objectStore('snaps'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>no(t.error)})}
+async function photoBlobs(){const out={},ids=new Set(S.recipes.map(r=>r.id));for(const id of await allPhotoIds()){if(!ids.has(id))continue;try{const b=await phTx('readonly',st=>st.get(id));if(b)out[id]=b}catch(e){}}return out}
+const bkCounts=(s,ph)=>({recipes:(s.recipes||[]).length,inv:(s.inv||[]).length,list:(s.list||[]).filter(i=>!i.done).length,photos:Object.keys(ph||{}).length});
+async function bkMake(reason){const ph=await photoBlobs();const at=Date.now();
+  await bkTx('readwrite',st=>st.put({at,reason,S:JSON.parse(JSON.stringify(S)),photos:ph}));
+  let idx=[{at,reason,counts:bkCounts(S,ph)},...bkIdx().filter(x=>x.at!==at)].sort((a,b)=>b.at-a.at);
+  const drop=idx.slice(6);idx=idx.slice(0,6);for(const x of drop){try{await bkTx('readwrite',st=>st.delete(x.at))}catch(e){}}
+  try{localStorage.setItem(BKIDX,JSON.stringify(idx))}catch(e){}return at}
+async function bkWeekly(){try{if(!S.recipes.length&&!S.inv.length&&!S.list.length)return;const last=bkIdx().find(x=>x.reason==='weekly');
+  if(!last||Date.now()-last.at>7*864e5)await bkMake('weekly')}catch(e){}}
+setTimeout(bkWeekly,4000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(bkWeekly,4000)});
+const bkDate=at=>new Date(at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+', '+new Date(at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const bkWhat=c=>[`${c.recipes} recipe${c.recipes===1?'':'s'}`,`${c.inv} kitchen item${c.inv===1?'':'s'}`,`${c.list} on the list`,c.photos?`${c.photos} photo${c.photos===1?'':'s'}`:''].filter(Boolean).join(' · ');
+function bkLine(){const l=bkIdx()[0];return`This phone saves a copy of everything, photos included, once a week and keeps the last 6.${l?` Last one: ${bkDate(l.at)}.`:''} Save a backup file to iCloud Drive now and then, in case this phone is lost.`}
+async function bkFile(){const ph=await photoBlobs(),photos={};for(const id in ph)photos[id]=await toB64(ph[id]);
+  const d=new Date(),name=`Pantry Pal backup ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  const f=new File([JSON.stringify({app:'Pantry Pal',kind:'backup',v:1,at:Date.now(),S,photos})],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return'shared'}catch(e){if(e&&e.name==='AbortError')return'cancel';if(e&&e.name==='NotAllowedError')return f}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return'saved'}
+async function restoreState(ns,photos){
+  try{await bkMake('before restore')}catch(e){}
+  const seen=[...new Set([...(ns.starterSeen||[]),...(S.starterSeen||[])])],members=Object.assign({},ns.members||{},S.members||{});
+  S=Object.assign(fresh(),ns,{members,starterSeen:seen,seeded:true});S.sample=!!ns.sample;planPrune();
+  const ids=new Set(S.recipes.map(r=>r.id));
+  for(const id in photos||{}){if(!ids.has(id))continue;try{const b=photos[id] instanceof Blob?photos[id]:fromB64(photos[id]);await phTx('readwrite',st=>st.put(b,id));if(PH[id])URL.revokeObjectURL(PH[id]);PH[id]=URL.createObjectURL(b);syPhoto(id)}catch(e){}}
+  undoSnap=null;save();render()}
+function restoreSheet(){const idx=bkIdx();
+  sheet('Restore a backup',`<p style="margin:0 0 10px">Pick a copy to go back to. ${SY.code?'It replaces the list, kitchen and recipes on every phone in your household. ':''}A copy of how things are right now is saved first, so you can undo it here.</p>
+  ${idx.length?`<div class="card">${idx.map(x=>`<div class="row"><div class="main"><div class="nm">${esc(bkDate(x.at))}${x.reason==='before restore'?' <span class="note">(before a restore)</span>':''}</div><div class="sub">${esc(bkWhat(x.counts||{}))}</div></div><button class="sm" data-bk="${x.at}">Restore</button></div>`).join('')}</div>`:`<p class="note">No automatic backups on this phone yet. The first one is made within a few seconds of opening the app.</p>`}
+  <label class="fbtn" style="margin-top:10px">Restore from a backup file<input type="file" id="bkIn" accept="application/json,.json,.txt" hidden></label>
+  <p class="note" id="bkMsg" role="status" aria-live="polite"></p>`,s=>{
+    const msg=s.querySelector('#bkMsg');
+    const go=async(label,load)=>{sheet('Restore this backup?',`<p>Go back to the backup from <b>${esc(label)}</b>? Anything added since then will be gone${SY.code?' on every phone in your household':''}. A copy of how things are right now is saved first.</p><div class="bar"><button class="acc" id="bkGo" style="flex:1">Restore</button><button data-close>Cancel</button></div>`,s2=>{
+      s2.querySelector('#bkGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Restoring…';try{const[ns,ph]=await load();await restoreState(ns,ph);closeSheet();toast('Backup restored')}catch(err){b.disabled=false;b.textContent='Restore';toast('Couldn’t restore that backup')}}})};
+    s.querySelectorAll('[data-bk]').forEach(b=>b.onclick=()=>{const at=+b.dataset.bk;go(bkDate(at),async()=>{const x=await bkTx('readonly',st=>st.get(at));if(!x)throw 0;return[x.S,x.photos]})});
+    s.querySelector('#bkIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());
+      const ns=d&&d.kind==='backup'?d.S:d;if(!ns||!Array.isArray(ns.list)||!Array.isArray(ns.inv))throw 0;go(d.at?bkDate(d.at):f.name,async()=>[ns,d.photos||{}])}catch(err){msg.textContent='That file isn’t a Pantry Pal backup.'}}})}
 
 // iOS keeps the status-bar style from when the icon was added. Icons added with a see-through status bar
 // (content under the clock, safe-area top > 0) report a viewport that is short by the status bar, so use the
