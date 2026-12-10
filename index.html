@@ -289,7 +289,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='39 (Dec 8)';
+const APP_VERSION='40 (Dec 9)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -303,8 +303,25 @@ const meName=()=>(S&&S.members&&S.members[DEV])||'';
 // one person can show up under two phone ids (e.g. joined in Safari, then again from the Home Screen icon), so list each name once
 const otherNames=()=>{const me=norm(meName()),seen=new Set();return Object.entries(S.members||{}).filter(([d,n])=>{const k=norm(n);if(d===DEV||!k||k===me||seen.has(k))return false;seen.add(k);return true}).map(([,n])=>n)};
 function setMyName(n){n=String(n||'').trim().slice(0,30);S.members=S.members||{};if(n)S.members[DEV]=n;else delete S.members[DEV];save()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(onSave)onSave()}
+function save(){S._at=Math.max(Date.now(),(S._at||0)+1);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(onSave)onSave();keepSoon()}
 load();
+// ---------- keep a second copy (v40) ----------
+// iOS can drop the last few localStorage writes when the app is swiped away, and can clear it now and then.
+// Every save is copied to IndexedDB too (all pantrypal.* keys, so the household code, this phone's id and the
+// name come back with it). On open, if that copy is newer than what localStorage has, it's put back and the app reloads.
+const LOADED_AT=(S&&S._at)||0;let keepReady=false,keepT=null;
+function keepDB(){return new Promise((ok,no)=>{const r=indexedDB.open('pantrypal-keep',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+function keepAll(){const ls={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('pantrypal.')&&!k.endsWith('.beforeSharing'))ls[k]=localStorage.getItem(k)}}catch(e){}
+  ls[KEY]=JSON.stringify(S);if(typeof SY!=='undefined'&&SY)ls['pantrypal.sync']=JSON.stringify(SY);ls['pantrypal.dev']=DEV;return{at:S._at||0,ls}}
+async function keepWrite(){clearTimeout(keepT);keepT=null;if(!keepReady)return;try{const db=await keepDB();await new Promise((ok,no)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(keepAll(),'state');t.oncomplete=ok;t.onerror=()=>no(t.error)});db.close()}catch(e){}}
+function keepSoon(){if(!keepReady)return;clearTimeout(keepT);keepT=setTimeout(keepWrite,300)}
+async function keepCheck(){let m=null;try{const db=await keepDB();m=await new Promise(ok=>{const q=db.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)});db.close()}catch(e){}
+  if(m&&m.ls&&m.at>LOADED_AT&&m.ls[KEY]){let tried=false;try{tried=sessionStorage.getItem('pantrypal.kept')===String(m.at)}catch(e){}
+    if(!tried){try{sessionStorage.setItem('pantrypal.kept',String(m.at));for(const k in m.ls)localStorage.setItem(k,m.ls[k])}catch(e){}location.reload();return false}}
+  keepReady=true;keepWrite();return true}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&keepReady)keepWrite()});
+window.addEventListener('pagehide',()=>{if(keepReady)keepWrite()});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').toLowerCase().trim();
@@ -596,12 +613,20 @@ function storeOrderSheet(){
     s.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const o=aisleOrder(),a=b.closest('[data-a]').dataset.a,i=o.indexOf(a),j=i+ +b.dataset.mv;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.aisles=o;save();draw(s);if(tab==='list')render();const nb=s.querySelector(`[data-a="${CSS.escape(a)}"] [data-mv="${b.dataset.mv}"]`);(nb&&!nb.disabled?nb:s.querySelector(`[data-a="${CSS.escape(a)}"] .ed:not([disabled])`))?.focus()})};
   sheet('Store order',`<p class="note">Put the sections in the order you walk through your store. Your list follows this order on every phone in the household.</p><div class="card" id="aoL"></div><div class="bar"><button class="pri" data-close>Done</button><button id="aoR">Reset order</button></div>`,s=>{draw(s);
     s.querySelector('#aoR').onclick=()=>{S.aisles=AISLES.slice();save();draw(s);if(tab==='list')render()}});}
+// v40: say plainly on the list when it isn't reaching the other phone
+const NONAG='pantrypal.noShareNote';
+function listShareNote(){if(SY.code){if(!SY.err||(SY.at&&Date.now()-SY.at<120000))return'';return`<div class="card" style="padding:10px 14px;margin-bottom:12px"><b>Not syncing right now</b><div class="note" data-sync style="margin:2px 0 6px">${esc(syStatusText())}</div><button class="sm" id="lsNow">Try again</button></div>`}
+  let off=false;try{off=!!localStorage.getItem(NONAG)}catch(e){}if(off)return'';
+  return`<div class="card" style="padding:10px 14px;margin-bottom:12px"><b>This list is only on this phone</b><p class="note" style="margin:2px 0 8px">To see the same list on another phone, join your household with its code (Settings, then I have a code), or start sharing.</p><div class="bar" style="margin:0"><button class="pri sm" id="lsSet">Share or join</button><button class="ghost sm" id="lsNo">Not now</button></div></div>`}
+function bindShareNote(){const a=document.getElementById('lsSet');if(a)a.onclick=()=>$('#gear').click();const b=document.getElementById('lsNo');if(b)b.onclick=()=>{try{localStorage.setItem(NONAG,'1')}catch(e){}render()};
+  const c=document.getElementById('lsNow');if(c)c.onclick=async()=>{c.disabled=true;await syRun();render()}}
 function vList(){
   const open=S.list.filter(i=>!i.done),done=S.list.filter(i=>i.done);
   const row=i=>`<div class="row tap ${i.done?'done':''} ${i.id===justDone?'pop':''}" data-id="${i.id}"><button class="chk" data-act="tog" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.name)}"></button><div class="main"><div class="nm">${esc(i.name)}</div>${(()=>{const w=i.done?(i.doneBy&&i.doneBy!==meName()?'Got by '+i.doneBy:''):(i.by&&i.by!==meName()?'From '+i.by:'');const t=[i.qty,w].filter(Boolean).join(' \u00b7 ');return t?`<div class="sub">${esc(t)}</div>`:''})()}</div>${dot(i.name)}<button class="ed" data-act="edit" aria-label="Edit ${esc(i.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></div>`;
   $('#view').innerHTML=`
   <form class="add" id="addF"><input id="addI" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done" aria-label="New list item"><button class="pri" aria-label="Add">Add</button></form>
   ${S.sample?`<p class="note">Sample items are loaded so you can try things out. Clear them in Settings (gear, top right).</p>`:''}
+  ${listShareNote()}
   ${open.length?(S.noAisles?`<div class="lhd"><span>In the order you added them</span><button class="ghost sm" id="aisOn">Sort by aisle</button></div><div class="card">${open.map(row).join('')}</div>`:`<div class="lhd"><span>Sorted by aisle</span><button class="ghost sm" id="aisOrd">Store order</button><button class="ghost sm" id="aisOff">As added</button></div>`+(()=>{const g={};open.forEach(i=>(g[aisleOf(i.name)]=g[aisleOf(i.name)]||[]).push(i));return aisleOrder().filter(a=>g[a]).map(a=>`<div class="card ais"><h2>${esc(a)}<span>${g[a].length}</span></h2>${g[a].map(row).join('')}</div>`).join('')})()):(S.list.length?`<div class="cheer">${ART.cheer}<div><b>All checked off</b><span class="note" style="margin:0">Tap Put away when you're home.</span></div></div>`:emptyState('basket','Nothing on the list','Add items above, or add a recipe\u2019s missing ingredients.'))}
   ${done.length?`<div class="bar"><button class="pri" id="putAway">Put away ${done.length}</button><button id="clrDone">Clear checked</button></div><div class="card"><h2>In the cart</h2>${done.map(row).join('')}</div>`:''}`;
   $('#addF').onsubmit=e=>{e.preventDefault();const v=$('#addI').value.trim();if(!v)return;addToList(v);save();render();$('#addI').focus()};
@@ -613,6 +638,7 @@ function vList(){
     r.onpointerup=r.onpointerleave=r.onpointercancel=()=>clearTimeout(t);r.oncontextmenu=e=>e.preventDefault()});
   [['aisOn',()=>{S.noAisles=false}],['aisOff',()=>{S.noAisles=true}]].forEach(([id,f])=>{const b=document.getElementById(id);if(b)b.onclick=()=>{f();save();render()}});
   const ao=document.getElementById('aisOrd');if(ao)ao.onclick=storeOrderSheet;
+  bindShareNote();
   if(done.length){$('#putAway').onclick=putAway;$('#clrDone').onclick=()=>{snap();S.list=S.list.filter(i=>!i.done);save();render();toast('Checked items cleared',true)}}
 }
 function addToList(line,qtyOverride){const p=parseIng(line);const name=p.name?p.name.charAt(0).toUpperCase()+p.name.slice(1):line;
@@ -1091,12 +1117,14 @@ const SB_RPC='https://qztykajgjdrktjsekfgm.supabase.co/rest/v1/rpc/',SB_KEY='sb_
 const SKEY='pantrypal.sync';
 let SY=(()=>{try{return JSON.parse(localStorage.getItem(SKEY))}catch(e){return null}})()||{};
 // SY: code, cur (last change number seen), sh (what the household has, per record), out (changes waiting to send), ph (photo times), at (last good sync), err
-const sySave=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}};
+const sySave=()=>{try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}keepSoon()};
 const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,y)=>(o[y]=x[y],o),{}):x);
 const fmtCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(.{4})(?=.)/g,'$1-');
 function newCode(){const A='23456789ABCDEFGHJKMNPQRSTUVWXYZ',b=new Uint8Array(24);crypto.getRandomValues(b);let s='';for(const x of b){if(x<248)s+=A[x%31];if(s.length===12)break}return s.length===12?fmtCode(s):newCode()}
-async function rpc(fn,body){const r=await fetch(SB_RPC+fn,{method:'POST',cache:'no-store',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok){let t='';try{t=await r.text()}catch(e){}const e=new Error(/unknown household/.test(t)?'gone':'Server error '+r.status);throw e}return r.json()}
+// a request iOS froze while the app was in the background can hang forever, which used to stop syncing until the app was closed, so give up after 40 s
+async function rpc(fn,body){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),40000);try{const r=await fetch(SB_RPC+fn,{method:'POST',cache:'no-store',signal:ac.signal,headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){let t='';try{t=await r.text()}catch(e){}throw new Error(/unknown household/.test(t)?'gone':'Server error '+r.status)}return await r.json()}
+  catch(e){if(e&&e.name==='AbortError')throw new TypeError('offline');throw e}finally{clearTimeout(to)}}
 
 function syDocs(){const m={};
   [['list',S.list],['inv',S.inv],['recipe',S.recipes]].forEach(([c,a])=>(a||[]).forEach(x=>{if(x&&x.id)m[c+'/'+x.id]={coll:c,id:x.id,data:x}}));
@@ -1121,10 +1149,12 @@ function syPhoto(id,del){if(!SY.code)return;const t=Date.now();SY.out['photo/'+i
 
 let syBusy=false,syAgain=false,syTimer=null;
 function syKick(ms){if(!SY.code)return;clearTimeout(syTimer);syTimer=setTimeout(syRun,ms||0)}
-async function syRun(){if(!SY.code)return;if(syBusy){syAgain=true;return}syBusy=true;
+let syBusyAt=0;
+async function syRun(){if(!SY.code)return;if(syBusy&&Date.now()-syBusyAt<90000){syAgain=true;return}syBusy=true;syBusyAt=Date.now();
+  const hadErr=!!SY.err;
   try{await syPush();await syPull();SY.at=Date.now();SY.err=''}
   catch(e){SY.err=e.message==='gone'?'gone':(navigator.onLine===false||e instanceof TypeError)?'offline':e.message}
-  finally{syBusy=false;sySave();syShow();if(syAgain){syAgain=false;syKick(50)}}}
+  finally{syBusy=false;sySave();syShow();if(hadErr!==!!SY.err&&tab==='list')syRedraw();if(syAgain){syAgain=false;syKick(50)}}}
 async function syPush(){const keys=Object.keys(SY.out);if(!keys.length)return;const m=syDocs();
   const recs=keys.filter(k=>!k.startsWith('photo/')),phs=keys.filter(k=>k.startsWith('photo/'));
   for(let i=0;i<recs.length;i+=100){
@@ -1224,7 +1254,7 @@ function syStatusText(){if(!SY.code)return'';const w=Object.keys(SY.out||{}).len
   if(SY.err==='offline')return`Offline. ${w?'Your changes will be shared when you’re back online.':'Everything will catch up when you’re back online.'}`;
   if(SY.err)return'Couldn’t reach the server. Trying again soon.';
   if(syBusy||w)return'Sharing changes…';return SY.at?'Up to date, synced '+agoTxt(SY.at):'Connecting…'}
-function syShow(){const e=document.getElementById('syncSt');if(e)e.textContent=syStatusText()}
+function syShow(){const e=document.getElementById('syncSt');if(e)e.textContent=syStatusText();document.querySelectorAll('[data-sync]').forEach(x=>x.textContent=syStatusText())}
 const inviteURL=c=>location.origin+location.pathname+'?join='+c.replace(/-/g,'');
 async function shareInvite(code){const url=inviteURL(code),text=`Join our kitchen in Pantry Pal, so we share one grocery list, kitchen and recipes. Open this link on your iPhone: ${url}\n\nAlready have Pantry Pal? Open it, tap the gear, tap "I have a code" and type ${code}`;
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
@@ -1272,7 +1302,7 @@ function newCodeSheet(){sheet('Switch to a new code?',`<p>Pantry Pal makes a new
   <div class="bar"><button class="acc" id="ncGo" style="flex:1">Make a new code</button><button data-close>Cancel</button></div>`,s=>{
     s.querySelector('#ncGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;b.textContent='Setting up…';const old=SY;
       try{await syRun();const c=await startSharing();inviteSheet(c);toast('New code ready')}catch(err){SY=old;sySave();b.disabled=false;b.textContent='Make a new code';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t make a new code. Try again.')}}})}
-function bindHousehold(s){const nm=s.querySelector('#shName');if(nm)nm.onchange=()=>{setMyName(nm.value);render()};
+function bindHousehold(s){const nm=s.querySelector('#shName');let nmT;if(nm){nm.oninput=()=>{clearTimeout(nmT);nmT=setTimeout(()=>{if(nm.value.trim())setMyName(nm.value)},500)};nm.onchange=()=>{clearTimeout(nmT);setMyName(nm.value);render()}}
   const st=s.querySelector('#shStart');if(st)st.onclick=async()=>{if(nm)setMyName(nm.value);st.disabled=true;st.textContent='Setting up…';try{const c=await startSharing();inviteSheet(c)}catch(e){st.disabled=false;st.textContent='Start sharing';toast(navigator.onLine===false?'You’re offline. Try again with a connection.':'Couldn’t start sharing. Try again.')}};
   const jn=s.querySelector('#shJoin');if(jn)jn.onclick=()=>{if(nm)setMyName(nm.value);joinSheet('')};
   const iv=s.querySelector('#shInv');if(iv)iv.onclick=()=>inviteSheet(SY.code);
@@ -1297,7 +1327,7 @@ function joinSheet(pre){sheet('Join a household',`<p style="margin:0 0 10px">Typ
 setInterval(()=>{if(SY.code&&document.visibilityState==='visible')syRun();syShow()},10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syKick(100)});
 window.addEventListener('online',()=>syKick(100));
-if(SY.code){SY.sh=SY.sh||{};SY.out=SY.out||{};syDiff();syKick(300)}
+keepCheck().then(ok=>{if(ok&&SY.code){SY.sh=SY.sh||{};SY.out=SY.out||{};syDiff();syKick(300)}});
 if(planPrune())save();
 {const j=new URLSearchParams(location.search).get('join');if(j&&fmtCode(j)!==SY.code)setTimeout(()=>{if(SY.code)sheet('Switch households?',`<p>This phone already shares with household <b>${esc(SY.code)}</b>. To join a different one, stop sharing in Settings first.</p><button class="pri" data-close style="width:100%">OK</button>`);else joinSheet(j)},400)}
 
