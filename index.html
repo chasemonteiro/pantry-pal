@@ -31,7 +31,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overscroll-behavior:none}
-html{background:var(--card);touch-action:manipulation;-webkit-text-size-adjust:100%}
+html{background:var(--bg);touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a,input,select,textarea,label{touch-action:manipulation}
 button{-webkit-user-select:none;user-select:none}
 body{display:flex;flex-direction:column;position:relative;overflow:hidden}
@@ -47,6 +47,7 @@ header h1{font-family:var(--serif);font-size:30px;font-weight:700;line-height:1.
 header button{background:var(--card);color:var(--ink);border:1px solid var(--line)!important;width:44px;padding:0}
 main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;-webkit-overflow-scrolling:touch;padding:12px max(14px,calc((100% - 720px)/2)) 44px}
 nav{flex:none;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding-bottom:max(6px,env(safe-area-inset-bottom));z-index:6}
+header,nav,nav button{touch-action:none}/* a tap that slides a little must not drag the page */
 nav button{background:none;border-radius:0;flex-direction:column;gap:3px;font-size:12px;font-weight:500;color:var(--mute);padding:8px 0 6px;min-height:58px}
 nav .home{overflow:visible}nav .home .disc{width:58px;height:58px;border-radius:50%;background:var(--brand2);color:var(--ink);display:flex;align-items:center;justify-content:center;margin-top:-22px;box-shadow:0 0 0 5px var(--bg)}
 nav .home[aria-current=page] .disc{background:light-dark(#2B2118,var(--honey));color:light-dark(var(--honey),#2B2118);box-shadow:0 0 0 5px var(--bg),0 4px 12px rgba(43,33,24,.28)}
@@ -295,7 +296,7 @@ const LV={low:'Low',mod:'Watch portion',high:'High',unk:'Unknown'};
 // ---------- storage ----------
 const KEY='pantrypal.v1';
 let S;
-const APP_VERSION='42 (Dec 25)';
+const APP_VERSION='43 (Jan 2)';
 // No pinch zoom, so it feels like an app. iOS ignores user-scalable=no, so cancel Safari's pinch gestures and two-finger moves too; one-finger scrolling is untouched. Double-tap zoom is off via touch-action:manipulation.
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -445,7 +446,7 @@ function render(){
 }
 
 let animIn=true;
-function go(t){tab=t;animIn=true;render();animIn=false;const v=$('#view');v.scrollTop=0;v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
+function go(t){tab=t;animIn=true;render();animIn=false;const v=$('#view');v.scrollTop=0;pinPage(true);v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
 const COVERS=[['#C9683F','#F6D9C6','#7C8B4E'],['#7C8B4E','#E8EBD3','#D9A441'],['#D9A441','#FBEBC8','#B4532A'],['#8E5A6B','#F1DCE2','#D9A441'],['#4F7C7A','#DCEBE8','#C9683F']];
 function hash(t){let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return h}
 const STEAM=(lt,y)=>`<g class="steam" fill="none" stroke="${lt}" stroke-width="4" stroke-linecap="round" opacity=".85"><path d="M138 ${y}c-8-10 8-16 0-28"/><path d="M160 ${y-4}c-8-10 8-16 0-28"/><path d="M182 ${y}c-8-10 8-16 0-28"/></g>`;
@@ -1423,8 +1424,14 @@ function restoreSheet(){const idx=bkIdx();
 function fitHeight(){let pr=document.getElementById('saProbe');if(!pr){pr=document.createElement('div');pr.id='saProbe';document.body.appendChild(pr)}
   window.__fit={sa:window.navigator.standalone===true,top:parseFloat(getComputedStyle(pr).paddingTop)||0,ih:window.innerHeight,sh:screen.height,bh:Math.round(document.body.getBoundingClientRect().height)}}
 // Safety net: with a solid status bar (safe-area top 0) the app must never be taller than what is visible.
-function clampH(){fitHeight();const f=window.__fit||{};const b=document.body;b.style.height='';
-  if(f.top===0&&b.getBoundingClientRect().height>window.innerHeight+1)b.style.height=window.innerHeight+'px'}
+// Cap <html> as well as <body>: if only the body is capped, the page itself can still scroll by the height of
+// the status bar, which pushes the title under the clock and lifts the tab bar off the bottom.
+function clampH(){const h=document.documentElement,b=document.body;h.style.height=b.style.height='';fitHeight();const f=window.__fit||{};
+  if(f.top===0&&Math.max(h.getBoundingClientRect().height,b.getBoundingClientRect().height)>window.innerHeight+1)h.style.height=b.style.height=window.innerHeight+'px';pinPage()}
+// Only #view and sheets scroll, never the page. iOS may still nudge the page (see-through status bar, or after the
+// keyboard closes), so put it back. Left alone while typing, when iOS moves it to keep the field above the keyboard.
+function pinPage(force){const a=document.activeElement;if(!force&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;if(window.scrollY)window.scrollTo(0,0)}
+window.addEventListener('scroll',()=>pinPage(),{passive:true});document.addEventListener('focusout',()=>setTimeout(pinPage,60));
 clampH();setTimeout(clampH,1200);window.addEventListener('resize',clampH);window.addEventListener('orientationchange',()=>setTimeout(fitHeight,300));
 render();animIn=false;phLoad();
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
