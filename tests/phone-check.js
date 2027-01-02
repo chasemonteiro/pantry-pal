@@ -3,6 +3,7 @@
 // It opens the app at real iPhone sizes, visits every tab and the main sheets, and fails if:
 //   - the page throws a JavaScript error
 //   - the bottom tab bar is cut off or the page is wider than the screen
+//   - the whole page can slide up, lifting the tab bar (Home Screen app, iOS reporting 100vh one status bar too tall)
 //   - a sheet runs past the bottom of the screen
 //   - a starter recipe has a High FODMAP ingredient, or one the guide doesn't know
 // Screenshots are saved in tests/shots/ (uploaded with each run on GitHub).
@@ -50,6 +51,24 @@ const fails=[];const fail=(where,msg)=>{fails.push(where+': '+msg);console.log('
     if(name==='iPhone 15'&&scheme==='light'){// FODMAP check of every starter recipe
       const bad=await p.evaluate(()=>{const T=window.__T,out=[];for(const r of T.STARTER){const serves=r[3];for(const line of r[4]){const x=T.parseIng(line);const f=T.recipeFod(x,serves);if(f.l==='high')out.push(r[2]+': '+line+' (High)');else if(f.l==='unk'&&!T.isStaple(x.name))out.push(r[2]+': '+line+' (not in the guide)')}}return out});
       bad.forEach(x=>fail('FODMAP','starter recipe ingredient needs a look: '+x))}
+    await c.close()}
+  // Home Screen app on iOS 26: 100vh is one status bar (59px) taller than the visible page. Copy that here, with a
+  // solid (safe-area top 0) and a see-through (59) status bar, and make sure nothing leaves the page scrolled.
+  for(const top of [0,59]){const tag='home-screen-app-top'+top;console.log(tag);
+    const html=fs.readFileSync(TEST,'utf8'),rule='{html,body{height:100vh}body{height:100%}}';
+    if(!html.includes(rule)){fail(tag,'the Home Screen height rule changed; update this check');break}
+    const F=path.join(ROOT,'.phone-check-app.html');
+    fs.writeFileSync(F,html.replace(/@media \(display-mode:standalone\),\(display-mode:fullscreen\)(?=\{html,body\{height:100vh)/,'@media all').replace(rule,'{html,body{height:calc(100vh + 59px)}body{height:100%}}').replace('padding-top:env(safe-area-inset-top)}\nbody','padding-top:'+top+'px}\nbody'));
+    const c=await b.newContext(devices['iPhone 15']);const p=await c.newPage();
+    try{await p.goto('file://'+F);await p.waitForTimeout(1400);
+      for(const t of ['list','kitchen','home','recipes','fodmap']){
+        await p.evaluate(()=>window.scrollTo(0,999));await p.waitForTimeout(80);
+        await p.click(`nav button[data-tab="${t}"]`);await p.waitForTimeout(350);
+        const r=await p.evaluate(()=>({y:scrollY,range:document.documentElement.scrollHeight-innerHeight,top:window.__fit.top}));
+        if(r.top!==top)fail(tag+' '+t,`test setup: safe-area top is ${r.top}`);
+        if(r.y)fail(tag+' '+t,`page is left scrolled by ${r.y}px, tab bar lifted`);
+        if(!top&&r.range>1)fail(tag+' '+t,`page can slide by ${r.range}px`)}
+    }finally{fs.unlinkSync(F)}
     await c.close()}
   await b.close();fs.unlinkSync(TEST);
   console.log(fails.length?`\n${fails.length} problem(s) found:\n- `+fails.join('\n- '):'\nAll phone checks passed.');process.exit(fails.length?1:0)})().catch(e=>{try{fs.unlinkSync(TEST)}catch(x){}console.error(e);process.exit(1)});

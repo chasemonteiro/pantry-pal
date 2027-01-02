@@ -1,3 +1,4 @@
 tests/shots/
 .phone-check.html
 node_modules/
+.phone-check-app.html
